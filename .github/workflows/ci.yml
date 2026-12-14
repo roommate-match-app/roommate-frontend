@@ -36,8 +36,8 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT }}
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
-            echo "::error::Не заданы GitHub Secrets: VPS_SSH_KEY, VPS_HOST, VPS_USER"
-            exit 1
+            echo "::warning::Деплой пропущен: добавьте GitHub Secrets VPS_SSH_KEY, VPS_HOST, VPS_USER"
+            exit 0
           fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
