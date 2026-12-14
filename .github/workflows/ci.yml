@@ -7,7 +7,7 @@ on:
 
 jobs:
   frontend:
-    name: Frontend: lint & build
+    name: "Frontend: lint & build"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
