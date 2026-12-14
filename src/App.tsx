@@ -484,7 +484,6 @@ function Auth({ go, onDone }: { go: (to: string) => void; onDone: () => void }) 
 
 function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListing, go, initialView = 'list' }: { people: Person[]; homes: Listing[]; interested: Person[]; liked: string[]; onLike: (id: string) => void; onOpen: (person: Person) => void; onOpenListing: (home: Listing) => void; go: (to: string) => void; initialView?: 'list' | 'map' }) {
   const [query, setQuery] = useState('')
-  const [city, setCity] = useState('')
   const [district, setDistrict] = useState('')
   const [metro, setMetro] = useState('')
   const [maxBudget, setMaxBudget] = useState('')
@@ -497,18 +496,16 @@ function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListin
   const [sort, setSort] = useState('Совпадению')
   const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView)
 
-  const cities = useMemo(() => [...new Set(people.map(person => person.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')), [people])
-  const districts = useMemo(() => [...new Set(people.filter(person => !city || person.city === city).map(person => person.district).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')), [people, city])
-  const metroStations = useMemo(() => [...new Set(people.filter(person => (!city || person.city === city) && (!district || person.district === district)).map(person => person.metro).filter(value => value && value !== 'метро не указано'))].sort((a, b) => a.localeCompare(b, 'ru')), [people, city, district])
+  const districts = useMemo(() => [...new Set(people.map(person => person.district).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')), [people])
+  const metroStations = useMemo(() => [...new Set(people.filter(person => !district || person.district === district).map(person => person.metro).filter(value => value && value !== 'метро не указано'))].sort((a, b) => a.localeCompare(b, 'ru')), [people, district])
 
   const resetFilters = () => {
-    setQuery(''); setCity(''); setDistrict(''); setMetro(''); setMaxBudget('')
+    setQuery(''); setDistrict(''); setMetro(''); setMaxBudget('')
     setAgeMin(''); setAgeMax(''); setSmoking(''); setPets(''); setSleep('')
   }
 
   const filtered = useMemo(() => people.filter(person => {
     const matchesQuery = !query.trim() || `${person.name} ${person.city} ${person.district} ${person.metro}`.toLowerCase().includes(query.trim().toLowerCase())
-    const matchesCity = !city || person.city === city
     const matchesDistrict = !district || person.district === district
     const matchesMetro = !metro || person.metro === metro
     const matchesBudget = !maxBudget || person.budget <= Number(maxBudget)
@@ -517,15 +514,15 @@ function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListin
     const matchesSmoking = !smoking || (smoking === 'no' ? person.tags.includes('Не курю') : person.tags.includes('Курю'))
     const matchesPets = !pets || (pets === 'no' ? person.tags.includes('Без животных') : person.tags.includes('Есть животные'))
     const matchesSleep = !sleep || person.tags.includes(sleep)
-    return matchesQuery && matchesCity && matchesDistrict && matchesMetro && matchesBudget && matchesAgeMin && matchesAgeMax && matchesSmoking && matchesPets && matchesSleep
-  }).sort((a, b) => sort === 'Бюджету' ? a.budget - b.budget : b.match - a.match), [people, query, city, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep, sort])
+    return matchesQuery && matchesDistrict && matchesMetro && matchesBudget && matchesAgeMin && matchesAgeMax && matchesSmoking && matchesPets && matchesSleep
+  }).sort((a, b) => sort === 'Бюджету' ? a.budget - b.budget : b.match - a.match), [people, query, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep, sort])
 
   const filteredHomes = useMemo(() => homes.filter(home => {
     const text = `${home.title} ${home.city} ${home.district} ${home.metro}`.toLowerCase()
-    return (!query.trim() || text.includes(query.trim().toLowerCase())) && (!city || home.city === city) && (!maxBudget || home.price <= Number(maxBudget))
-  }), [homes, query, city, maxBudget])
+    return (!query.trim() || text.includes(query.trim().toLowerCase())) && (!maxBudget || home.price <= Number(maxBudget))
+  }), [homes, query, maxBudget])
 
-  const activeCount = [query, city, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep].filter(Boolean).length
+  const activeCount = [query, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep].filter(Boolean).length
 
   return <>
     <div className="page-heading browse-heading">
@@ -534,12 +531,11 @@ function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListin
     </div>
     <div className="browse-filters">
       <label className="filter-control filter-search"><Icon name="search" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Поиск по имени, городу или метро" /></label>
-      <label className="filter-control"><Icon name="pin" /><select value={city} onChange={event => { setCity(event.target.value); setDistrict(''); setMetro('') }}><option value="">Город</option>{cities.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label className="filter-control lime-filter"><Icon name="wallet" /><input type="number" min={0} value={maxBudget} onChange={event => setMaxBudget(event.target.value)} placeholder="Бюджет до, ₽" /></label>
       <button className={`filter-control filter-button ${showFilters ? 'selected' : ''}`} onClick={() => setShowFilters(!showFilters)}><Icon name="filter" /> Все фильтры{activeCount > 0 ? ` (${activeCount})` : ''}</button>
     </div>
     {showFilters && <div className="advanced-filters browse-advanced">
-      <label>Район<select value={district} onChange={event => setDistrict(event.target.value)}><option value="">Любой район</option>{districts.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label>Район<select value={district} onChange={event => { setDistrict(event.target.value); setMetro('') }}><option value="">Любой район</option>{districts.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label>Метро<select value={metro} onChange={event => setMetro(event.target.value)}><option value="">Любое метро</option>{metroStations.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label>Возраст от<input type="number" min={18} max={99} value={ageMin} onChange={event => setAgeMin(event.target.value)} placeholder="18" /></label>
       <label>Возраст до<input type="number" min={18} max={99} value={ageMax} onChange={event => setAgeMax(event.target.value)} placeholder="99" /></label>
@@ -549,8 +545,7 @@ function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListin
     </div>}
     <div className="results-line">
       <div className="active-filters">
-        {city && <button onClick={() => { setCity(''); setDistrict(''); setMetro('') }}>{city} <Icon name="close" size={13} /></button>}
-        {district && <button onClick={() => setDistrict('')}>{district} <Icon name="close" size={13} /></button>}
+        {district && <button onClick={() => { setDistrict(''); setMetro('') }}>{district} <Icon name="close" size={13} /></button>}
         {metro && <button onClick={() => setMetro('')}>{metro} <Icon name="close" size={13} /></button>}
         {maxBudget && <button onClick={() => setMaxBudget('')}>До {Number(maxBudget).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}
         {(smoking || pets || sleep || ageMin || ageMax || query) && <button className="reset-link" onClick={resetFilters}>Сбросить всё</button>}
@@ -874,8 +869,6 @@ function ListingCard({ home, isFavorite, onFavorite, onApply, onOpen, showApply 
 function Listings({ homes, favoriteIds, onFavorite, onOpen, go, notify, onApplied }: { homes: Listing[]; favoriteIds: Set<string>; onFavorite: (home: Listing) => void; onOpen: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void }) {
   const [filter, setFilter] = useState<'all' | 'room' | 'apartment'>('all')
   const [query, setQuery] = useState('')
-  const [draftMaxPrice, setDraftMaxPrice] = useState('')
-  const [draftPets, setDraftPets] = useState<'all' | 'yes' | 'no'>('all')
   const [maxPrice, setMaxPrice] = useState('')
   const [petsFilter, setPetsFilter] = useState<'all' | 'yes' | 'no'>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -888,13 +881,8 @@ function Listings({ homes, favoriteIds, onFavorite, onOpen, go, notify, onApplie
     try { await api.announcements.apply(home.id, DEFAULT_APPLICATION_MESSAGE); notify('Заявка отправлена. Чат с владельцем создан.'); onApplied() }
     catch (error) { notify(errorText(error)) }
   }
-  const applyAdvancedFilters = () => {
-    setMaxPrice(draftMaxPrice)
-    setPetsFilter(draftPets)
-    setFiltersOpen(false)
-  }
   const resetListingsFilters = () => {
-    setFilter('all'); setQuery(''); setDraftMaxPrice(''); setDraftPets('all'); setMaxPrice(''); setPetsFilter('all')
+    setFilter('all'); setQuery(''); setMaxPrice(''); setPetsFilter('all')
   }
   const filteredHomes = homes.filter(home => {
     const matchesType = filter === 'all' || home.rentalType === filter
@@ -916,16 +904,16 @@ function Listings({ homes, favoriteIds, onFavorite, onOpen, go, notify, onApplie
       <button className={`button button-outline ${filtersOpen ? 'selected' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" /> Фильтры</button>
     </div>
     {filtersOpen && <div className="advanced-filters listing-advanced-filters">
-      <label>Максимальная стоимость<input type="number" min={0} value={draftMaxPrice} onChange={event => setDraftMaxPrice(event.target.value)} placeholder="Например, 40000" /></label>
-      <label>Животные<select value={draftPets} onChange={event => setDraftPets(event.target.value as 'all' | 'yes' | 'no')}><option value="all">Не важно</option><option value="yes">Можно с животными</option><option value="no">Без животных</option></select></label>
+      <label>Максимальная стоимость<input type="number" min={0} value={maxPrice} onChange={event => setMaxPrice(event.target.value)} placeholder="Например, 40000" /></label>
+      <label>Животные<select value={petsFilter} onChange={event => setPetsFilter(event.target.value as 'all' | 'yes' | 'no')}><option value="all">Не важно</option><option value="yes">Можно с животными</option><option value="no">Без животных</option></select></label>
     </div>}
     <div className="results-line">
       <div className="active-filters">
-        {maxPrice && <button onClick={() => { setMaxPrice(''); setDraftMaxPrice('') }}>До {Number(maxPrice).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}
-        {petsFilter !== 'all' && <button onClick={() => { setPetsFilter('all'); setDraftPets('all') }}>{petsFilter === 'yes' ? 'Можно с животными' : 'Без животных'} <Icon name="close" size={13} /></button>}
+        {maxPrice && <button onClick={() => setMaxPrice('')}>До {Number(maxPrice).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}
+        {petsFilter !== 'all' && <button onClick={() => setPetsFilter('all')}>{petsFilter === 'yes' ? 'Можно с животными' : 'Без животных'} <Icon name="close" size={13} /></button>}
         {hasActiveFilters && <button className="reset-link" onClick={resetListingsFilters}>Сбросить всё</button>}
       </div>
-      <div className="results-count">{filteredHomes.length} {pluralizeCount(filteredHomes.length, 'объявление', 'объявления', 'объявлений')} <button className="button button-lime small apply-filters-button" onClick={applyAdvancedFilters}>Применить</button></div>
+      <div className="results-count">{filteredHomes.length} {pluralizeCount(filteredHomes.length, 'объявление', 'объявления', 'объявлений')}</div>
     </div>
     {filteredHomes.length === 0 ? <EmptyState title="Объявлений нет" text="По этому запросу пока ничего не найдено." action="Сбросить поиск" onClick={resetListingsFilters} /> : <div className="listing-grid">{filteredHomes.map(home => <ListingCard key={home.id} home={home} isFavorite={favoriteIds.has(home.id)} onFavorite={() => onFavorite(home)} onOpen={() => onOpen(home)} onApply={() => void applyTo(home)} />)}</div>}
   </>

@@ -786,7 +786,10 @@
 .card-city { color: #2c2e26 !important; font-weight: 700; font-size: 13px !important; }
 
 /* ── Фильтры поиска соседей ─────────────────────────────────────────────── */
-.browse-filters { display: grid; grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(170px, .8fr)) auto; gap: 12px; align-items: center; margin: 18px 0 12px; }
+.browse-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, .42fr) auto; gap: 12px; align-items: stretch; margin: 18px 0 12px; }
+.browse-filters .filter-control, .browse-filters .filter-button { height: 47px; min-height: 47px; box-sizing: border-box; }
+.browse-filters .filter-control select, .browse-filters .filter-control input { height: 100%; min-height: 0; }
+.browse-filters .filter-button { padding: 0 18px; }
 .browse-filters .filter-control input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; }
 .filter-search input::placeholder { color: #8a8c80; }
 .browse-advanced { margin-bottom: 12px; }
