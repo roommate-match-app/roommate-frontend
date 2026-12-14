@@ -47,7 +47,6 @@ export interface Profile {
   id: UUID
   user_id: UUID
   first_name: string
-  last_name: string
   age: number
   gender: 'male' | 'female'
   city: string
@@ -108,7 +107,16 @@ export interface NotificationItem {
   user_id: UUID
   type: string
   body: string
+  chat_id: UUID | null
   is_read: boolean
+  created_at: string
+}
+
+export interface Favorite {
+  id: UUID
+  user_id: UUID
+  target_type: 'profile' | 'announcement'
+  target_id: UUID
   created_at: string
 }
 
@@ -208,5 +216,6 @@ export interface Application {
   message: string | null
   status: string
   created_at: string
+  chat_id: UUID | null
   applicant_profile: Profile | null
 }

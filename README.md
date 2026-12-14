@@ -42,14 +42,11 @@ npm run lint
 
 ## Порядок локального запуска
 
-1. Поднимите бэкенд (см. `roommate-backend/README.md`):
-   - `docker compose up --build` — поднимаются PostgreSQL 16 и API, миграции применяются автоматически;
-   - загрузите демо-данные (из каталога `roommate-backend`). PowerShell:
-     `Get-Content -Raw app/db/seed.sql | docker exec -i roommate_postgres psql -U roommate_user -d roommate_db`
-     bash/macOS/Linux: `docker exec -i roommate_postgres psql -U roommate_user -d roommate_db < app/db/seed.sql`
-     (seed создан для пустой БД: повторный запуск приведёт к ошибкам дублирования ключей).
-2. Во фронтенде: `npm install` и `npm run dev`.
-3. Откройте `http://localhost:5173`, войдите демо-учёткой (например, `alice@example.com` / `password123`) и заполните анкету.
+1. Создайте `roommate-backend/.env` из `.env.example` и задайте `SECRET_KEY`, `DATABASE_URL` и `POSTGRES_*`.
+2. Из каталога `roommate-backend` выполните `docker compose up --build`:
+   поднимаются PostgreSQL, API и фронтенд, миграции применяются автоматически.
+3. Откройте `http://localhost` и зарегистрируйте аккаунт через интерфейс.
+4. Для разработки фронтенда отдельно: `npm install` и `npm run dev` (адрес `http://localhost:5173`).
 
 ## Переменные окружения
 
@@ -60,16 +57,17 @@ npm run lint
 ### Вариант A: nginx-контейнер (рекомендуется)
 
 В репозитории есть `Dockerfile` (multi-stage: сборка на Node + раздача через nginx) и `nginx.conf`
-(SPA-fallback + прокси `/api`, `/media`, `/health` на бэкенд).
+(SPA-fallback + прокси `/api`, `/media`, `/health` на бэкенд). Фронтенд уже включён в
+`roommate-backend/docker-compose.yml` как сервис `frontend`.
 
 ```bash
-docker build -t roommate-frontend .
-docker run -d --name roommate_web --network roommate-backend_default -p 80:80 roommate-frontend
+cd ../roommate-backend
+docker compose up -d --build
 ```
 
-Контейнер должен быть в одной Docker-сети с бэкендом (по умолчанию `roommate-backend_default`),
-чтобы имя `api` из `nginx.conf` резолвилось. Если бэкенд на другом хосте — замените `http://api:8000`
-в `nginx.conf` или задайте `VITE_API_URL` перед сборкой.
+Каталоги `roommate-backend` и `roommate-frontend` должны лежать рядом: compose использует
+build-context `../roommate-frontend`. Контейнер фронтенда находится в одной Docker-сети с `api`,
+поэтому имя `api` из `nginx.conf` резолвится автоматически.
 
 ### Вариант B: статика на любом хостинге
 

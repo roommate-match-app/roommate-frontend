@@ -628,3 +628,31 @@
   .landing-footer { grid-template-columns: 1fr 1fr; gap: 25px 15px; margin: 0 -17px; padding: 30px 23px; }
   .landing-footer > div:first-child { grid-column: 1 / -1; }
 }
+
+/* ── Выпадающие списки с поиском (город/метро) ─────────────────────────── */
+.search-select { position: relative; width: 100%; }
+.search-select > input { width: 100%; padding-right: 30px; }
+.search-select.is-disabled > input { opacity: .65; cursor: not-allowed; }
+.search-select-clear { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border: 0; border-radius: 50%; background: #ecefe2; color: #57594f; font-size: 16px; line-height: 1; cursor: pointer; }
+.search-select-menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; padding: 5px; background: #fff; border: 1px solid rgba(20,21,15,.16); border-radius: 12px; box-shadow: 0 14px 34px rgba(20,21,15,.14); }
+.search-select-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink, #14150f); text-align: left; font: inherit; cursor: pointer; }
+.search-select-menu button:hover, .search-select-menu button.selected { background: #eff7d2; }
+.search-select-empty { display: block; padding: 9px 10px; color: #77796f; font-size: 13px; }
+
+/* ── Избранное и личный кабинет ────────────────────────────────────────── */
+.favorites-layout { display: grid; gap: 26px; }
+.favorites-section h2 { margin-bottom: 14px; }
+.favorites-empty { padding: 24px; border: 1px dashed rgba(20,21,15,.2); border-radius: 16px; color: #64665c; }
+.profile-field-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.profile-field { display: grid; gap: 5px; padding: 13px 15px; border-radius: 13px; background: #f7f8f1; }
+.profile-field span { color: #6a6c62; font-size: 12px; }
+.profile-field b { overflow-wrap: anywhere; font-size: 15px; }
+.profile-readonly-note { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding: 13px 15px; border-radius: 13px; background: #eff7d2; color: #3f422f; font-size: 13px; }
+.account-chip img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.lp-login.account-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 230px; }
+.lp-login.account-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 720px) {
+  .profile-field-list { grid-template-columns: 1fr; }
+  .profile-readonly-note { flex-direction: column; align-items: flex-start; }
+  .lp-login.account-chip { max-width: 160px; font-size: 12px; }
+}

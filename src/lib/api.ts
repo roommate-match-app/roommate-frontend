@@ -10,6 +10,7 @@ import type {
   AuthUser,
   Candidate,
   Chat,
+  Favorite,
   LikeOut,
   LikeResult,
   Match,
@@ -104,12 +105,13 @@ export async function apiFetch<T>(
     if (await tryRefresh()) return apiFetch<T>(path, options, false)
   }
   if (!res.ok) {
-    let detail = res.statusText
+    let detail = STATUS_MESSAGES[res.status] ?? `Ошибка запроса (${res.status})`
     try {
       const data = (await res.json()) as { detail?: unknown }
-      if (typeof data?.detail === 'string') detail = data.detail
+      const parsed = localizedDetail(data?.detail)
+      if (parsed) detail = parsed
     } catch {
-      /* тело не JSON — оставляем statusText */
+      /* тело не JSON — оставляем русское сообщение по статусу */
     }
     throw new ApiError(res.status, detail)
   }
@@ -117,6 +119,37 @@ export async function apiFetch<T>(
   const contentType = res.headers.get('Content-Type') ?? ''
   if (!contentType.includes('application/json')) return undefined as T
   return (await res.json()) as T
+}
+
+const STATUS_MESSAGES: Record<number, string> = {
+  400: 'Некорректный запрос',
+  401: 'Требуется авторизация',
+  403: 'Доступ запрещён',
+  404: 'Запись не найдена',
+  409: 'Такая запись уже существует',
+  413: 'Файл слишком большой',
+  422: 'Проверьте правильность заполнения полей',
+  429: 'Слишком много запросов, повторите позже',
+  500: 'Внутренняя ошибка сервера',
+  502: 'Сервер временно недоступен',
+  503: 'Сервис временно недоступен',
+}
+
+function localizedDetail(detail: unknown): string | null {
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map(item => {
+        if (typeof item === 'string') return item
+        if (item && typeof item === 'object' && typeof (item as { msg?: unknown }).msg === 'string') {
+          return (item as { msg: string }).msg
+        }
+        return ''
+      })
+      .filter(Boolean)
+    if (messages.length > 0) return messages.join('; ')
+  }
+  return null
 }
 
 const jsonBody = (payload: unknown): RequestInit => ({
@@ -276,6 +309,17 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
+  },
+
+  favorites: {
+    list: () => apiFetch<Favorite[]>('/api/favorites'),
+    add: (targetType: Favorite['target_type'], targetId: UUID) =>
+      apiFetch<Favorite>(
+        '/api/favorites',
+        jsonBody({ target_type: targetType, target_id: targetId }),
+      ),
+    remove: (favoriteId: UUID) =>
+      apiFetch<void>(`/api/favorites/${favoriteId}`, { method: 'DELETE' }),
   },
 
   uploads: {

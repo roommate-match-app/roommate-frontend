@@ -4,6 +4,12 @@
 import { mediaUrl } from './api'
 import type { Announcement, Candidate, Chat, NotificationItem, Profile } from './types'
 
+export interface PersonHabit {
+  icon: string
+  label: string
+  value: string
+}
+
 export interface Person {
   id: string
   name: string
@@ -18,6 +24,7 @@ export interface Person {
   about: string
   match: number
   city: string
+  habits?: PersonHabit[]
 }
 
 const HOBBY_LABELS: Record<string, string> = {
@@ -61,6 +68,18 @@ function profileTags(profile: Profile): string[] {
   return tags
 }
 
+function profileHabits(profile: Profile): PersonHabit[] {
+  const habits = profile.bad_habits
+  if (!habits) return []
+  return [
+    { icon: 'sun', label: 'Режим дня', value: habits.sleep_mode === 'early' ? 'Жаворонок' : 'Сова' },
+    { icon: 'close', label: 'Курение', value: habits.smoking ? 'Курю' : 'Не курю' },
+    { icon: 'paw', label: 'Животные', value: habits.pets ? 'Есть животные' : 'Без животных' },
+    { icon: 'message', label: 'Отношение к шуму', value: habits.noise_preference === 'quiet' ? 'Люблю тишину' : 'Не против шума' },
+    { icon: 'user', label: 'Гости', value: habits.guests ? 'Иногда' : 'Редко' },
+  ]
+}
+
 export function toPerson(profile: Profile, compatibility = 0): Person {
   return {
     id: profile.user_id,
@@ -68,14 +87,15 @@ export function toPerson(profile: Profile, compatibility = 0): Person {
     age: profile.age,
     budget: profile.preferences?.budget_max ?? 0,
     district: profile.district,
-    metro: profile.metro_station,
+    metro: profile.metro_station || 'метро не указано',
     minutes: profile.minutes_to_metro ?? 0,
-    date: 'ближайшее время',
+    date: 'не указана',
     image: profilePhoto(profile),
     tags: profileTags(profile),
     about: profile.bio ?? 'Пользователь пока не заполнил описание о себе.',
     match: compatibility,
     city: profile.city,
+    habits: profileHabits(profile),
   }
 }
 
@@ -146,6 +166,7 @@ export interface ChatItem {
   snippet: string
   time: string
   unread: number
+  person: Person | null
 }
 
 export function toChatItem(chat: Chat): ChatItem {
@@ -157,6 +178,7 @@ export function toChatItem(chat: Chat): ChatItem {
     snippet: chat.last_message?.content ?? 'Начните общение',
     time: formatTime(chat.last_message?.sent_at ?? chat.created_at),
     unread: chat.unread_count,
+    person: chat.peer ? toPerson(chat.peer) : null,
   }
 }
 
@@ -172,7 +194,7 @@ const NOTIFICATION_ROUTES: Record<string, string> = {
   like: 'browse',
   match: 'matches',
   message: 'messages',
-  application: 'listings',
+  application: 'messages',
   review: 'profile',
 }
 
@@ -183,6 +205,7 @@ export interface NotificationView {
   body: string
   time: string
   to: string
+  chatId: string | null
 }
 
 export function toNotificationView(item: NotificationItem): NotificationView {
@@ -193,6 +216,7 @@ export function toNotificationView(item: NotificationItem): NotificationView {
     body: '',
     time: formatRelative(item.created_at),
     to: NOTIFICATION_ROUTES[item.type] ?? 'notifications',
+    chatId: item.chat_id,
   }
 }
 
@@ -201,12 +225,24 @@ export interface Listing {
   title: string
   price: number
   metro: string
+  minutes: number | null
   area: number
   rooms: number
   image: string
   kind: string
   tags: string[]
   free: boolean
+  moveInDate: string
+  description: string
+  city: string
+  district: string
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return 'не указана'
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return 'не указана'
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
 export function toListing(announcement: Announcement): Listing {
@@ -221,12 +257,17 @@ export function toListing(announcement: Announcement): Listing {
     id: announcement.id,
     title: `Комната в ${announcement.total_rooms}-комнатной квартире`,
     price: announcement.room_price,
-    metro: announcement.address?.metro_station ?? 'метро не указано',
+    metro: announcement.address?.metro_station || 'метро не указано',
+    minutes: announcement.address?.minutes_to_metro ?? null,
     area: announcement.area,
     rooms: announcement.total_rooms,
     image: mainPhoto ? mediaUrl(mainPhoto.url) : LISTING_PLACEHOLDER,
     kind: announcement.free ? 'Ищу соседа' : 'Ищу комнату',
     tags,
     free: announcement.free,
+    moveInDate: formatDate(announcement.move_in_date),
+    description: announcement.description ?? '',
+    city: announcement.address?.city ?? '',
+    district: announcement.address?.district ?? '',
   }
 }
