@@ -222,6 +222,7 @@ export function toNotificationView(item: NotificationItem): NotificationView {
 
 export interface Listing {
   id: string
+  userId: string
   title: string
   price: number
   metro: string
@@ -229,13 +230,21 @@ export interface Listing {
   area: number
   rooms: number
   image: string
+  photos: string[]
   kind: string
   tags: string[]
   free: boolean
+  hidden: boolean
+  rentalType: 'room' | 'apartment'
   moveInDate: string
+  moveInDateIso: string
   description: string
   city: string
   district: string
+  street: string
+  houseNumber: string
+  createdAt: string
+  applicationsCount: number
 }
 
 function formatDate(iso: string | null | undefined): string {
@@ -245,6 +254,15 @@ function formatDate(iso: string | null | undefined): string {
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
 }
 
+function listingFallbackTitle(announcement: Announcement): string {
+  if (announcement.rental_type === 'apartment') {
+    return announcement.total_rooms === 0
+      ? 'Студия'
+      : `${announcement.total_rooms}-комнатная квартира`
+  }
+  return 'Комната в аренду'
+}
+
 export function toListing(announcement: Announcement): Listing {
   const tags: string[] = []
   if (announcement.rules?.pets_allowed) tags.push('Можно с животными')
@@ -252,22 +270,36 @@ export function toListing(announcement: Announcement): Listing {
   if (announcement.amenities?.furniture) tags.push('Есть мебель')
   if (announcement.amenities?.internet) tags.push('Интернет')
   if (announcement.rules?.guests_allowed) tags.push('Можно гостей')
-  const mainPhoto = announcement.photos.find((photo) => photo.is_main) ?? announcement.photos[0]
+  const orderedPhotos = [...announcement.photos].sort(
+    (a, b) => Number(b.is_main) - Number(a.is_main) || a.position - b.position,
+  )
+  const photoUrls = orderedPhotos.map((photo) => mediaUrl(photo.url))
+  const mainPhoto = orderedPhotos[0]
+  const title = announcement.title?.trim() || listingFallbackTitle(announcement)
   return {
     id: announcement.id,
-    title: `Комната в ${announcement.total_rooms}-комнатной квартире`,
+    userId: announcement.user_id,
+    title,
     price: announcement.room_price,
     metro: announcement.address?.metro_station || 'метро не указано',
     minutes: announcement.address?.minutes_to_metro ?? null,
     area: announcement.area,
     rooms: announcement.total_rooms,
     image: mainPhoto ? mediaUrl(mainPhoto.url) : LISTING_PLACEHOLDER,
+    photos: photoUrls.length > 0 ? photoUrls : [LISTING_PLACEHOLDER],
     kind: announcement.free ? 'Ищу соседа' : 'Ищу комнату',
     tags,
     free: announcement.free,
+    hidden: announcement.hidden,
+    rentalType: announcement.rental_type,
     moveInDate: formatDate(announcement.move_in_date),
+    moveInDateIso: announcement.move_in_date,
     description: announcement.description ?? '',
     city: announcement.address?.city ?? '',
     district: announcement.address?.district ?? '',
+    street: announcement.address?.street ?? '',
+    houseNumber: announcement.address?.house_number ?? '',
+    createdAt: announcement.created_at,
+    applicationsCount: announcement.applications_count ?? 0,
   }
 }

@@ -155,9 +155,14 @@ export interface AnnouncementAmenities {
   air_conditioning: boolean
 }
 
+export type RentalType = 'room' | 'apartment'
+
 export interface Announcement {
   id: UUID
   user_id: UUID
+  title: string | null
+  rental_type: RentalType
+  hidden: boolean
   room_price: number
   total_rooms: number
   area: number
@@ -169,6 +174,7 @@ export interface Announcement {
   rules: AnnouncementRules | null
   amenities: AnnouncementAmenities | null
   photos: AnnouncementPhoto[]
+  applications_count: number
   owner: Profile | null
 }
 

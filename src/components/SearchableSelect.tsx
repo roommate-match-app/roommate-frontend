@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 interface SearchableSelectProps {
   value: string
@@ -8,6 +8,7 @@ interface SearchableSelectProps {
   disabled?: boolean
   emptyText?: string
   ariaLabel?: string
+  renderOption?: (option: string) => ReactNode
 }
 
 /**
@@ -22,6 +23,7 @@ export function SearchableSelect({
   disabled = false,
   emptyText = 'Ничего не найдено',
   ariaLabel,
+  renderOption,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -97,7 +99,7 @@ export function SearchableSelect({
                 className={option === value ? 'selected' : ''}
                 onClick={() => select(option)}
               >
-                {option}
+                {renderOption ? renderOption(option) : option}
               </button>
             ))
           )}

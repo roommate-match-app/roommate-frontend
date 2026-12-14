@@ -656,3 +656,87 @@
   .profile-readonly-note { flex-direction: column; align-items: flex-start; }
   .lp-login.account-chip { max-width: 160px; font-size: 12px; }
 }
+
+/* ── Метро: цветные точки линий ────────────────────────────────────────── */
+.metro-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; flex-shrink: 0; }
+.metro-dot { display: inline-block; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); }
+.metro-option { display: inline-flex; align-items: center; gap: 8px; }
+.metro-label-inline { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── Карточки объявлений: заголовок, мета, действия ─────────────────────── */
+.listing-image > img.clickable { cursor: pointer; }
+.card-title-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card-title-button:hover { color: #5d7f13; }
+.card-title-button:disabled { cursor: default; color: inherit; }
+.photo-count { position: absolute; left: 13px; bottom: 13px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: rgba(20, 21, 15, .7); color: #fff; font-size: 12px; }
+.listing-type-line { color: #6b6d62 !important; font-size: 12px; }
+.listing-meta { font-size: 11.5px !important; color: #77796f !important; }
+.listing-card.is-hidden { opacity: .72; }
+.listing-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 2px; }
+.listing-actions .button { flex: 1 1 auto; }
+.button-danger { border: 1px solid #f0c6c6; background: #fff1f1; color: #b42323; }
+.button-danger:hover { background: #ffe1e1; }
+.button.small, .button-outline.small { min-height: 34px; padding: 8px 12px; font-size: 12px; }
+.my-listings-card { min-width: 0; }
+.my-listings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ── Тип сдаваемого объекта ─────────────────────────────────────────────── */
+.rental-toggle { display: inline-flex; width: fit-content; padding: 4px; border-radius: 14px; background: #f1f3e7; gap: 4px; }
+.rental-toggle button { min-width: 170px; padding: 11px 18px; border: 0; border-radius: 11px; background: transparent; color: #55574d; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.rental-toggle button.active { background: #c8f04a; color: #14150f; }
+.field-hint { color: #77796f; font-size: 11.5px; font-weight: 400; line-height: 1.4; }
+
+/* ── Загрузка фотографий объявления ─────────────────────────────────────── */
+.listing-photo-uploader { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; margin-top: 14px; }
+.photo-tile { position: relative; height: 108px; overflow: hidden; border-radius: 13px; background: #f1f3e7; }
+.photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.main-photo-badge { position: absolute; left: 7px; top: 7px; padding: 4px 7px; border-radius: 7px; background: #c8f04a; color: #14150f; font-size: 10px; font-weight: 800; }
+.photo-remove { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 25px; height: 25px; border: 0; border-radius: 50%; background: rgba(20, 21, 15, .72); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+.photo-add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; height: 108px; border: 1px dashed #b9c09f; border-radius: 13px; background: #fafbf4; color: #5b5e4f; font-size: 12px; font-weight: 700; text-align: center; cursor: pointer; }
+.photo-add-tile:hover { background: #f1f7db; border-color: #9bbf26; }
+.photo-counter { margin-top: 10px; text-align: right; }
+
+/* ── Страница объявления и галерея ──────────────────────────────────────── */
+.listing-detail { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 24px; align-items: start; }
+.listing-gallery { min-width: 0; }
+.listing-gallery-main { position: relative; height: clamp(320px, 48vw, 560px); overflow: hidden; border-radius: 20px; background: #f1f3e7; cursor: zoom-in; }
+.listing-gallery-main > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-nav, .lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .9); color: #14150f; cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .16); }
+.gallery-nav.prev, .lightbox-nav.prev { left: 14px; }
+.gallery-nav.next, .lightbox-nav.next { right: 14px; }
+.gallery-counter, .lightbox-counter { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 5px 11px; border-radius: 999px; background: rgba(20, 21, 15, .7); color: #fff; font-size: 12px; }
+.gallery-zoom { position: absolute; right: 14px; top: 14px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, .9); color: #14150f; font-size: 12px; font-weight: 700; }
+.gallery-thumbs { display: flex; gap: 9px; margin-top: 12px; overflow-x: auto; padding-bottom: 3px; }
+.gallery-thumbs button { flex: 0 0 82px; height: 62px; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 11px; background: #f1f3e7; cursor: pointer; }
+.gallery-thumbs button.active { border-color: #9bbf26; }
+.gallery-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.listing-detail-info h1 { margin: 12px 0 8px; font-size: clamp(25px, 3vw, 36px); letter-spacing: -.04em; }
+.listing-detail-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.rental-pill { display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 999px; background: #f1f3e7; color: #4b4d43; font-size: 12px; font-weight: 700; }
+.listing-detail-price { display: block; margin-bottom: 14px; font-size: 27px; }
+.listing-detail-price small { color: #77796f; font-size: 14px; font-weight: 500; }
+.listing-detail-facts { display: grid; gap: 9px; margin: 16px 0; }
+.listing-detail-facts p { display: flex; align-items: center; gap: 8px; margin: 0; color: #53524d; font-size: 13.5px; }
+.listing-detail-description { margin: 18px 0; }
+.listing-detail-description h2 { margin: 0 0 6px; font-size: 19px; }
+.listing-detail-description p { margin: 0; color: #4f5147; line-height: 1.6; white-space: pre-line; }
+.listing-detail-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 30px; background: rgba(10, 11, 8, .92); }
+.lightbox > img { max-width: 92vw; max-height: 88vh; object-fit: contain; border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+.lightbox-close { position: absolute; right: 20px; top: 18px; width: 42px; height: 42px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; font-size: 21px; cursor: pointer; }
+.lightbox-nav { width: 50px; height: 50px; background: rgba(255, 255, 255, .18); color: #fff; }
+.lightbox-counter { bottom: 24px; }
+
+/* ── Подтверждение удаления ─────────────────────────────────────────────── */
+.confirm-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(20, 21, 15, .55); }
+.confirm-modal { width: min(440px, 100%); padding: 26px; border-radius: 20px; background: #fff; box-shadow: 0 28px 60px rgba(0, 0, 0, .25); }
+.confirm-modal h2 { margin: 0 0 10px; font-size: 25px; letter-spacing: -.03em; }
+.confirm-modal p { margin: 0 0 20px; color: #5b5d53; line-height: 1.55; }
+.confirm-modal .form-actions { margin-top: 0; }
+
+@media (max-width: 900px) {
+  .listing-detail { grid-template-columns: 1fr; }
+  .my-listings-grid { grid-template-columns: 1fr; }
+  .rental-toggle { width: 100%; }
+  .rental-toggle button { flex: 1; min-width: 0; }
+}

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import './App.css'
+import { MetroDots } from './components/MetroDots'
 import { SearchableSelect } from './components/SearchableSelect'
 import { useAuth } from './context/useAuth'
-import { ApiError, api, mediaUrl } from './lib/api'
+import { ApiError, api, mediaUrl, type AnnouncementPayload } from './lib/api'
 import {
+  LISTING_PLACEHOLDER,
   PROFILE_PLACEHOLDER,
   candidateToPerson,
   matchToPerson,
@@ -46,7 +48,7 @@ function pluralizeCount(count: number, one: string, few: string, many: string): 
   return many
 }
 
-type Route = 'home' | 'auth' | 'browse' | 'person' | 'questionnaire' | 'messages' | 'listings' | 'publish' | 'profile' | 'favorites' | 'matches' | 'notifications' | 'review'
+type Route = 'home' | 'auth' | 'browse' | 'person' | 'questionnaire' | 'messages' | 'listings' | 'listing' | 'publish' | 'profile' | 'my-listings' | 'favorites' | 'matches' | 'notifications' | 'review'
 
 // Сообщение, которое автоматически отправляется владельцу объявления при отклике.
 const DEFAULT_APPLICATION_MESSAGE = 'Здравствуйте! Хочу откликнуться на ваше объявление и обсудить подселение.'
@@ -76,11 +78,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 }
 
 function routeFor(hash: string): Route {
-  const routes: Record<string, Route> = { '': 'home', home: 'home', auth: 'auth', login: 'auth', register: 'auth', browse: 'browse', person: 'person', questionnaire: 'questionnaire', messages: 'messages', listings: 'listings', publish: 'publish', profile: 'profile', favorites: 'favorites', matches: 'matches', notifications: 'notifications', review: 'review' }
+  const routes: Record<string, Route> = { '': 'home', home: 'home', auth: 'auth', login: 'auth', register: 'auth', browse: 'browse', person: 'person', questionnaire: 'questionnaire', messages: 'messages', listings: 'listings', listing: 'listing', publish: 'publish', profile: 'profile', 'my-listings': 'my-listings', favorites: 'favorites', matches: 'matches', notifications: 'notifications', review: 'review' }
   return routes[hash.replace(/^#\/?/, '').split('/')[0]] ?? 'home'
 }
 
-const PRIVATE_ROUTES: Route[] = ['browse', 'person', 'questionnaire', 'messages', 'listings', 'publish', 'profile', 'favorites', 'matches', 'notifications', 'review']
+const PRIVATE_ROUTES: Route[] = ['browse', 'person', 'questionnaire', 'messages', 'listings', 'listing', 'publish', 'profile', 'my-listings', 'favorites', 'matches', 'notifications', 'review']
 
 function App() {
   const { ready, signedIn, user, profile, logout, setProfile } = useAuth()
@@ -94,17 +96,19 @@ function App() {
   const [chatItems, setChatItems] = useState<ChatItem[]>([])
   const [notifications, setNotifications] = useState<NotificationView[]>([])
   const [listings, setListings] = useState<Listing[]>([])
+  const [myListings, setMyListings] = useState<Listing[]>([])
   const [interested, setInterested] = useState<Person[]>([])
   const [favoriteRecords, setFavoriteRecords] = useState<Favorite[]>([])
   const [focusChatId, setFocusChatId] = useState<string | null>(null)
   const go = useCallback((to: string) => { window.location.hash = `/${to}` }, [])
   const notify = useCallback((text: string) => { setToast(text); window.setTimeout(() => setToast(''), 2800) }, [])
+  const routeParam = window.location.hash.replace(/^#\/?/, '').split('/')[1] || null
   useEffect(() => { const sync = () => setRoute(routeFor(window.location.hash)); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync) }, [])
   useEffect(() => { if (ready && !signedIn && PRIVATE_ROUTES.includes(route)) go('auth') }, [ready, signedIn, route, go])
   const reload = useCallback(async () => {
     if (!signedIn) return
-    const [c, m, ch, n, l, lr, f] = await Promise.allSettled([
-      api.candidates.list(), api.matches.list(), api.chats.list(), api.notifications.list(), api.announcements.list(), api.likes.received(), api.favorites.list(),
+    const [c, m, ch, n, l, lr, f, ml] = await Promise.allSettled([
+      api.candidates.list(), api.matches.list(), api.chats.list(), api.notifications.list(), api.announcements.list(), api.likes.received(), api.favorites.list(), api.announcements.mine(),
     ])
     if (c.status === 'fulfilled') { setCandidates(c.value.map(candidateToPerson)); setLiked(c.value.filter(item => item.liked).map(item => item.profile.user_id)) }
     if (m.status === 'fulfilled') setMatches(m.value.map(item => matchToPerson(item.peer, profile)))
@@ -113,6 +117,7 @@ function App() {
     if (l.status === 'fulfilled') setListings(l.value.map(toListing))
     if (lr.status === 'fulfilled') setInterested(lr.value.map(item => item.from_profile).filter((item): item is Profile => item !== null).map(toPerson))
     if (f.status === 'fulfilled') setFavoriteRecords(f.value)
+    if (ml.status === 'fulfilled') setMyListings(ml.value.map(toListing))
   }, [signedIn, profile])
   // Загрузка данных после входа; reload() сам вызывает setState асинхронно (после await).
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -128,7 +133,7 @@ function App() {
   useEffect(() => {
     if (!signedIn) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (['matches', 'messages', 'notifications', 'listings', 'favorites'].includes(route)) void reload()
+    if (['matches', 'messages', 'notifications', 'listings', 'listing', 'my-listings', 'favorites'].includes(route)) void reload()
   }, [route, signedIn, reload])
   const toggleLike = async (id: string) => {
     try {
@@ -160,6 +165,7 @@ function App() {
     else go(item.to)
   }
   const openPerson = (person: Person) => { setSelected(person); go('person'); void api.profiles.registerView(person.id).catch(() => undefined) }
+  const openListing = (home: Listing) => go(`listing/${home.id}`)
   const markChatRead = useCallback((chatId: string) => setChatItems(current => current.map(chat => chat.id === chatId ? { ...chat, unread: 0 } : chat)), [])
   const handleLogout = () => { logout(); setFocusChatId(null); go('') }
   const accountName = profile?.first_name || user?.email || ''
@@ -174,10 +180,12 @@ function App() {
     {route === 'person' && selected && <PersonPage person={selected} liked={liked.includes(selected.id)} onLike={() => toggleLike(selected.id)} go={go} />}
     {route === 'questionnaire' && <Questionnaire profile={profile} go={go} notify={notify} onSaved={setProfile} />}
     {route === 'messages' && <Messages key={focusChatId ?? 'messages'} chats={chatItems} userId={user?.id ?? ''} focusChatId={focusChatId} go={go} notify={notify} onRead={markChatRead} onReview={(person) => { setSelected(person); go('review') }} />}
-    {route === 'listings' && <Listings homes={listings} favoriteIds={favoriteHomeIds} onFavorite={toggleFavorite} go={go} notify={notify} onApplied={reload} />}
-    {route === 'publish' && <Publish go={go} notify={notify} onPublished={reload} />}
+    {route === 'listings' && <Listings homes={listings} favoriteIds={favoriteHomeIds} onFavorite={toggleFavorite} onOpen={openListing} go={go} notify={notify} onApplied={reload} />}
+    {route === 'listing' && <ListingPage listingId={routeParam} userId={user?.id ?? ''} favorite={favoriteRecords.some(item => item.target_type === 'announcement' && item.target_id === routeParam)} onFavorite={toggleFavorite} go={go} notify={notify} onApplied={reload} />}
+    {route === 'publish' && <Publish key={routeParam ?? 'new'} editingId={routeParam} go={go} notify={notify} onPublished={reload} />}
     {route === 'profile' && <MyProfile go={go} onLogout={handleLogout} />}
-    {route === 'favorites' && <Favorites people={favoritePeople} homes={favoriteHomes} go={go} onOpen={openPerson} onUnlike={toggleLike} onFavorite={toggleFavorite} />}
+    {route === 'my-listings' && <MyListings homes={myListings} go={go} notify={notify} onChanged={reload} onOpen={openListing} onLogout={handleLogout} />}
+    {route === 'favorites' && <Favorites people={favoritePeople} homes={favoriteHomes} go={go} onOpen={openPerson} onOpenListing={openListing} onUnlike={toggleLike} onFavorite={toggleFavorite} />}
     {route === 'matches' && <Matches people={matches} selfImage={profilePhoto(profile)} go={go} onOpen={openPerson} />}
     {route === 'notifications' && <Notifications items={notifications} onOpen={openNotification} onReadAll={() => void api.notifications.readAll().then(reload)} />}
     {route === 'review' && <Review person={selected} go={go} notify={notify} />}
@@ -479,10 +487,10 @@ function Browse({ people, interested, liked, onLike, onOpen, go }: { people: Per
     {filtered.length ? <div className="people-grid">{filtered.map(person => <PersonCard key={person.id} person={person} liked={liked.includes(person.id)} onLike={() => onLike(person.id)} onOpen={() => onOpen(person)} />)}</div> : <EmptyState title="Никого не нашли" text="Попробуй изменить фильтры — так появится больше подходящих анкет." action="Сбросить фильтры" onClick={() => { setMaxBudget(''); setDistrict(''); setQuery('') }} />}
     <div className="browse-foot"><button className="button button-outline" onClick={() => go('questionnaire')}>Заполнить свою анкету <Icon name="arrow" /></button></div></>
 }
-function PersonCard({ person, liked, onLike, onOpen }: { person: Person; liked: boolean; onLike: () => void; onOpen: () => void }) { return <article className="person-card"><div className="person-photo"><img src={photoUrl(person.image)} alt={person.name} /><span className="status-pill">Ищет соседа</span><button aria-label="Мне подходит" className={`heart-button ${liked ? 'is-liked' : ''}`} onClick={onLike}><Icon name="heart" /></button></div><div className="person-card-body"><h3>{person.name}, {person.age}</h3><b className="person-budget">до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></b><p><Icon name="pin" size={16} /> {person.district} · {person.metro} · {person.minutes} минут</p><p><Icon name="calendar" size={16} /> Заселение с {person.date}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><div className="card-actions"><button className="button button-outline" onClick={onOpen}>Подробнее</button><button className={`button button-lime ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? <><Icon name="check" /> Вы отметили анкету</> : <>Мне подходит <Icon name="heart" /></>}</button></div></div></article> }
+function PersonCard({ person, liked, onLike, onOpen }: { person: Person; liked: boolean; onLike: () => void; onOpen: () => void }) { return <article className="person-card"><div className="person-photo"><img src={photoUrl(person.image)} alt={person.name} /><span className="status-pill">Ищет соседа</span><button aria-label="Мне подходит" className={`heart-button ${liked ? 'is-liked' : ''}`} onClick={onLike}><Icon name="heart" /></button></div><div className="person-card-body"><h3>{person.name}, {person.age}</h3><b className="person-budget">до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></b><p><Icon name="pin" size={16} /> {person.district} · <MetroDots city={person.city} station={person.metro} /> {person.metro} · {person.minutes} минут</p><p><Icon name="calendar" size={16} /> Заселение с {person.date}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><div className="card-actions"><button className="button button-outline" onClick={onOpen}>Подробнее</button><button className={`button button-lime ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? <><Icon name="check" /> Вы отметили анкету</> : <>Мне подходит <Icon name="heart" /></>}</button></div></div></article> }
 
 function PersonPage({ person, liked, onLike, go }: { person: Person; liked: boolean; onLike: () => void; go: (to: string) => void }) {
-  return <><button className="back-link" onClick={() => go('browse')}><Icon name="back" size={18} /> Назад к поиску</button><div className="person-detail-top"><div className="gallery"><div className="gallery-main"><img src={photoUrl(person.image, 950)} alt={person.name} /></div></div><section className="detail-summary"><span className="status-pill">Ищет соседа</span><h1>{person.name}, {person.age}</h1><p><Icon name="pin" /> {person.city}</p><h2>до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></h2><p><Icon name="pin" /> {person.district} · {person.metro}{person.minutes > 0 ? ` · ${person.minutes} мин.` : ''}</p><p><Icon name="calendar" /> {person.date !== 'не указана' ? `Хочет заселиться с ${person.date}` : 'Дата заселения не указана'}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><button className={`button button-lime full-button ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name={liked ? 'check' : 'heart'} /></button></section></div><div className="detail-columns"><div><section className="content-card"><h2>О себе</h2><p>{person.about}</p></section><section className="content-card"><h2>Что ищу</h2><InfoRow icon="wallet" label="Бюджет" value={`до ${person.budget.toLocaleString('ru-RU')} ₽ / мес.`} /><InfoRow icon="pin" label="Район" value={person.district} /><InfoRow icon="calendar" label="Дата заселения" value={person.date !== 'не указана' ? `с ${person.date}` : 'не указана'} /><InfoRow icon="clock" label="Срок аренды" value="не указан" /></section></div><div><section className="content-card"><h2>Как я живу</h2><div className="habit-grid">{person.habits && person.habits.length > 0 ? person.habits.map(habit => <div className="habit-card" key={habit.label}><Icon name={habit.icon} /><small>{habit.label}</small><b>{habit.value}</b></div>) : <p className="muted">Пользователь пока не заполнил этот раздел.</p>}</div></section><section className="content-card"><h2>Интересы</h2><div className="tag-row">{['Кино', 'Музыка', 'Путешествия', 'Кофе', 'Готовка', 'Фотография'].map(item => <span className="tag lime-tag" key={item}>{item}</span>)}</div></section></div></div><section className="match-cta"><div><h2>Кажется, вам по пути?</h2><p>Если {person.name} тоже отметит вашу анкету, у вас появится общий чат.</p></div><button className="button button-lime" onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name="heart" /></button></section></>
+  return <><button className="back-link" onClick={() => go('browse')}><Icon name="back" size={18} /> Назад к поиску</button><div className="person-detail-top"><div className="gallery"><div className="gallery-main"><img src={photoUrl(person.image, 950)} alt={person.name} /></div></div><section className="detail-summary"><span className="status-pill">Ищет соседа</span><h1>{person.name}, {person.age}</h1><p><Icon name="pin" /> {person.city}</p><h2>до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></h2><p><Icon name="pin" /> {person.district} · <MetroDots city={person.city} station={person.metro} /> {person.metro}{person.minutes > 0 ? ` · ${person.minutes} мин.` : ''}</p><p><Icon name="calendar" /> {person.date !== 'не указана' ? `Хочет заселиться с ${person.date}` : 'Дата заселения не указана'}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><button className={`button button-lime full-button ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name={liked ? 'check' : 'heart'} /></button></section></div><div className="detail-columns"><div><section className="content-card"><h2>О себе</h2><p>{person.about}</p></section><section className="content-card"><h2>Что ищу</h2><InfoRow icon="wallet" label="Бюджет" value={`до ${person.budget.toLocaleString('ru-RU')} ₽ / мес.`} /><InfoRow icon="pin" label="Район" value={person.district} /><InfoRow icon="calendar" label="Дата заселения" value={person.date !== 'не указана' ? `с ${person.date}` : 'не указана'} /><InfoRow icon="clock" label="Срок аренды" value="не указан" /></section></div><div><section className="content-card"><h2>Как я живу</h2><div className="habit-grid">{person.habits && person.habits.length > 0 ? person.habits.map(habit => <div className="habit-card" key={habit.label}><Icon name={habit.icon} /><small>{habit.label}</small><b>{habit.value}</b></div>) : <p className="muted">Пользователь пока не заполнил этот раздел.</p>}</div></section><section className="content-card"><h2>Интересы</h2><div className="tag-row">{['Кино', 'Музыка', 'Путешествия', 'Кофе', 'Готовка', 'Фотография'].map(item => <span className="tag lime-tag" key={item}>{item}</span>)}</div></section></div></div><section className="match-cta"><div><h2>Кажется, вам по пути?</h2><p>Если {person.name} тоже отметит вашу анкету, у вас появится общий чат.</p></div><button className="button button-lime" onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name="heart" /></button></section></>
 }
 function InfoRow({ icon, label, value }: { icon: string; label: string; value: string }) { return <div className="info-row"><Icon name={icon} /><span>{label}</span><b>{value}</b></div> }
 
@@ -608,7 +616,7 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
     } catch (error) { notify(errorText(error)) }
     finally { setBusy(false) }
   }
-  return <form className="questionnaire" onSubmit={submit} noValidate><div className="page-heading"><div><h1>Расскажи о себе</h1><p>Чем подробнее анкета, тем проще найти человека с похожими условиями и образом жизни.</p></div></div><section className="form-section"><h2>Основная информация</h2><div className="main-info-form"><div className="photo-upload"><img src={photoUrl ? mediaUrl(photoUrl) : PROFILE_PLACEHOLDER} alt="Ваше фото" /><label className="photo-upload-button" aria-label="Загрузить фото"><Icon name={uploading ? 'scan' : 'plus'} size={18} /><input type="file" accept="image/*" onChange={onPhotoChange} hidden /></label></div><label>Имя<input required value={firstName} onChange={event => setFirstName(event.target.value)} /></label><label>Возраст<select required value={age} onChange={event => setAge(event.target.value)}><option value="">Выберите</option>{Array.from({ length: 82 }, (_, i) => <option key={i + 18} value={i + 18}>{i + 18}</option>)}</select></label><label>Пол<select value={gender} onChange={event => setGender(event.target.value as 'male' | 'female')}><option value="female">Женский</option><option value="male">Мужской</option></select></label><label>Город<SearchableSelect value={city} options={CITIES} onChange={value => { setCity(value); setMetro('') }} placeholder="Начните вводить город" ariaLabel="Город" /></label><label>Район<input value={district} onChange={event => setDistrict(event.target.value)} placeholder="Например, Центральный" /></label><label>Метро{metroOptions.length > 0 ? <SearchableSelect value={metro} options={metroOptions} onChange={setMetro} placeholder="Начните вводить станцию" ariaLabel="Станция метро" /> : <input value="" readOnly disabled placeholder={city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label><label>Минут до метро<input type="number" min={0} max={120} value={minutes} disabled={metroOptions.length === 0} onChange={event => setMinutes(event.target.value)} placeholder="Например, 7" /></label><label className="about-field">О себе<textarea value={about} maxLength={500} onChange={event => setAbout(event.target.value)} /><small>{about.length}/500</small></label></div></section><section className="form-section"><h2>Что ты ищешь</h2><div className="form-grid"><label>Бюджет до, ₽<input type="number" min={0} value={budgetMax} onChange={event => setBudgetMax(event.target.value)} /></label><label>Возраст соседа от<input type="number" min={18} max={99} value={ageMin} onChange={event => setAgeMin(event.target.value)} /></label><label>Возраст соседа до<input type="number" min={18} max={99} value={ageMax} onChange={event => setAgeMax(event.target.value)} /></label></div></section><section className="form-section"><h2>Как ты живёшь</h2><div className="habits-form-grid">{HABIT_FIELDS.map(field => <fieldset key={field.key}><legend>{field.title}</legend><div>{field.options.map(option => <button type="button" key={option} className={habits[field.key] === option ? 'choice active' : 'choice'} onClick={() => setHabit(field.key, option)}>{option}</button>)}</div></fieldset>)}</div></section><section className="form-section"><h2>Интересы</h2><p className="muted">Выбери, что тебе близко. Это поможет найти людей с общими увлечениями.</p><div className="interest-options">{INTEREST_OPTIONS.map(item => <button type="button" key={item} className={interests.includes(item) ? 'choice active' : 'choice'} onClick={() => toggle(interests, setInterests, item)}>{item}</button>)}</div></section><section className="form-section"><h2>Кого ты ищешь</h2><p className="muted">Укажи возраст соседа и бюджет — эти параметры участвуют в расчёте совместимости.</p></section><div className="form-actions"><button type="button" className="button button-outline" onClick={() => go('profile')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить анкету'}</button></div></form>
+  return <form className="questionnaire" onSubmit={submit} noValidate><div className="page-heading"><div><h1>Расскажи о себе</h1><p>Чем подробнее анкета, тем проще найти человека с похожими условиями и образом жизни.</p></div></div><section className="form-section"><h2>Основная информация</h2><div className="main-info-form"><div className="photo-upload"><img src={photoUrl ? mediaUrl(photoUrl) : PROFILE_PLACEHOLDER} alt="Ваше фото" /><label className="photo-upload-button" aria-label="Загрузить фото"><Icon name={uploading ? 'scan' : 'plus'} size={18} /><input type="file" accept="image/*" onChange={onPhotoChange} hidden /></label></div><label>Имя<input required value={firstName} onChange={event => setFirstName(event.target.value)} /></label><label>Возраст<select required value={age} onChange={event => setAge(event.target.value)}><option value="">Выберите</option>{Array.from({ length: 82 }, (_, i) => <option key={i + 18} value={i + 18}>{i + 18}</option>)}</select></label><label>Пол<select value={gender} onChange={event => setGender(event.target.value as 'male' | 'female')}><option value="female">Женский</option><option value="male">Мужской</option></select></label><label>Город<SearchableSelect value={city} options={CITIES} onChange={value => { setCity(value); setMetro('') }} placeholder="Начните вводить город" ariaLabel="Город" /></label><label>Район<input value={district} onChange={event => setDistrict(event.target.value)} placeholder="Например, Центральный" /></label><label>Метро{metroOptions.length > 0 ? <SearchableSelect value={metro} options={metroOptions} onChange={setMetro} placeholder="Начните вводить станцию" ariaLabel="Станция метро" renderOption={option => <span className="metro-option"><MetroDots city={city} station={option} />{option}</span>} /> : <input value="" readOnly disabled placeholder={city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label><label>Минут до метро<input type="number" min={0} max={120} value={minutes} disabled={metroOptions.length === 0} onChange={event => setMinutes(event.target.value)} placeholder="Например, 7" /></label><label className="about-field">О себе<textarea value={about} maxLength={500} onChange={event => setAbout(event.target.value)} /><small>{about.length}/500</small></label></div></section><section className="form-section"><h2>Что ты ищешь</h2><div className="form-grid"><label>Бюджет до, ₽<input type="number" min={0} value={budgetMax} onChange={event => setBudgetMax(event.target.value)} /></label><label>Возраст соседа от<input type="number" min={18} max={99} value={ageMin} onChange={event => setAgeMin(event.target.value)} /></label><label>Возраст соседа до<input type="number" min={18} max={99} value={ageMax} onChange={event => setAgeMax(event.target.value)} /></label></div></section><section className="form-section"><h2>Как ты живёшь</h2><div className="habits-form-grid">{HABIT_FIELDS.map(field => <fieldset key={field.key}><legend>{field.title}</legend><div>{field.options.map(option => <button type="button" key={option} className={habits[field.key] === option ? 'choice active' : 'choice'} onClick={() => setHabit(field.key, option)}>{option}</button>)}</div></fieldset>)}</div></section><section className="form-section"><h2>Интересы</h2><p className="muted">Выбери, что тебе близко. Это поможет найти людей с общими увлечениями.</p><div className="interest-options">{INTEREST_OPTIONS.map(item => <button type="button" key={item} className={interests.includes(item) ? 'choice active' : 'choice'} onClick={() => toggle(interests, setInterests, item)}>{item}</button>)}</div></section><section className="form-section"><h2>Кого ты ищешь</h2><p className="muted">Укажи возраст соседа и бюджет — эти параметры участвуют в расчёте совместимости.</p></section><div className="form-actions"><button type="button" className="button button-outline" onClick={() => go('profile')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить анкету'}</button></div></form>
 }
 
 function Messages({ chats, userId, focusChatId, go, notify, onRead, onReview }: { chats: ChatItem[]; userId: string; focusChatId: string | null; go: (to: string) => void; notify: (text: string) => void; onRead: (chatId: string) => void; onReview: (person: Person) => void }) {
@@ -639,49 +647,374 @@ function Messages({ chats, userId, focusChatId, go, notify, onRead, onReview }: 
   return <div className="messenger"><aside className="chat-sidebar"><h1>Сообщения</h1><label className="chat-search"><Icon name="search" size={17} /><input value={chatQuery} onChange={event => setChatQuery(event.target.value)} placeholder="Поиск" /></label><div className="chat-list">{chats.filter(chat => chat.name.toLowerCase().includes(chatQuery.toLowerCase())).map(chat => <button className={`chat-preview ${activeChat.id === chat.id ? 'active' : ''}`} key={chat.id} onClick={() => setActiveId(chat.id)}><img src={chat.image} alt="" /><span className="chat-preview-copy"><b>{chat.name}, {chat.age}</b><small>{chat.snippet}</small></span><span className="chat-time">{chat.time}{chat.unread > 0 && <i>{chat.unread}</i>}</span></button>)}</div></aside><section className="chat-window"><header className="chat-top"><img src={activeChat.image} alt="" /><div><b>{activeChat.name}, {activeChat.age}</b><small><i /> Вы совпали</small></div><button className="button button-outline review-link" onClick={() => activeChat.person ? onReview(activeChat.person) : notify('Не удалось определить пользователя для отзыва')}>Оставить отзыв</button><button className="icon-button" aria-label="Обновить" onClick={() => void api.chats.messages(activeChat.id).then(setHistory)}><Icon name="scan" /></button></header><div className="chat-messages"><div className="match-message">🎉 <span><b>У вас совпадение!</b><small>Вы оба отметили анкеты друг друга. Теперь можно обсудить совместную аренду.</small></span></div>{history.length === 0 && <small className="date-divider">Сообщений пока нет — напишите первым.</small>}{history.map(message => <div className={`bubble-row ${message.sender_id === userId ? 'outgoing' : 'incoming'}`} key={message.id}>{message.sender_id !== userId && <img src={activeChat.image} alt="" />}<p>{message.content}<time>{message.is_read ? '✓✓' : '✓'}</time></p></div>)}</div><form className="chat-compose" onSubmit={send}><button type="button" className="icon-button" aria-label="Добавить вложение"><Icon name="plus" /></button><input value={draft} onChange={event => setDraft(event.target.value)} placeholder="Написать сообщение..." /><button type="submit" className="send-button" aria-label="Отправить"><Icon name="send" /></button></form></section></div>
 }
 
-function ListingCard({ home, isFavorite, onFavorite, onApply, showApply = true }: { home: Listing; isFavorite: boolean; onFavorite: () => void; onApply?: () => void; showApply?: boolean }) {
-  return <article className="listing-card"><div className="listing-image"><img src={photoUrl(home.image, 750)} alt={home.title} /><span className="status-pill">{home.free ? (home.moveInDate !== 'не указана' ? `Свободна с ${home.moveInDate}` : 'Свободна') : 'Ищет комнату'}</span><button className={`heart-button ${isFavorite ? 'is-liked' : ''}`} aria-label={isFavorite ? 'Удалить объявление из избранного' : 'Сохранить объявление в избранное'} onClick={onFavorite}><Icon name="heart" /></button></div><div className="listing-info"><h3>{home.title}</h3><b className="listing-price">{home.price.toLocaleString('ru-RU')} ₽ <small>/ месяц</small></b><p><Icon name="pin" size={16} /> {home.metro}{home.minutes != null ? ` · ${home.minutes} мин.` : ''}</p><p><Icon name="home" size={16} /> {home.area} м² · {home.rooms} {pluralizeCount(home.rooms, 'комната', 'комнаты', 'комнат')}</p><div className="tag-row">{home.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>{showApply && onApply && <button className="button button-lime full-button" onClick={onApply}>Откликнуться <Icon name="arrow" /></button>}</div></article>
+function formatPublishedDate(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'дата не указана'
+  return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
-function Listings({ homes, favoriteIds, onFavorite, go, notify, onApplied }: { homes: Listing[]; favoriteIds: Set<string>; onFavorite: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void }) {
+function roomsSummary(home: Listing): string {
+  if (home.rooms === 0) return 'Студия'
+  if (home.rentalType === 'apartment') {
+    return `${home.rooms} ${pluralizeCount(home.rooms, 'комната', 'комнаты', 'комнат')}`
+  }
+  return `${home.rooms} ${pluralizeCount(home.rooms, 'свободная комната', 'свободные комнаты', 'свободных комнат')}`
+}
+
+function rentalTypeLabel(home: Listing): string {
+  return home.rentalType === 'apartment' ? 'Сдаётся квартира' : 'Сдаётся комната'
+}
+
+function ListingGallery({ photos, title }: { photos: string[]; title: string }) {
+  const list = photos.length > 0 ? photos : [LISTING_PLACEHOLDER]
+  const [index, setIndex] = useState(0)
+  const [open, setOpen] = useState(false)
+  const prev = () => setIndex(current => (current + list.length - 1) % list.length)
+  const next = () => setIndex(current => (current + 1) % list.length)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+      if (event.key === 'ArrowLeft') previewPrev()
+      if (event.key === 'ArrowRight') previewNext()
+    }
+    const previewPrev = () => setIndex(current => (current + list.length - 1) % list.length)
+    const previewNext = () => setIndex(current => (current + 1) % list.length)
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+  }, [open, list.length])
+  return <>
+    <div className="listing-gallery">
+      <div className="listing-gallery-main" onClick={() => setOpen(true)} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setOpen(true) }} aria-label="Открыть фото на весь экран">
+        <img src={list[Math.min(index, list.length - 1)]} alt={title} />
+        {list.length > 1 && <><button type="button" className="gallery-nav prev" onClick={event => { event.stopPropagation(); prev() }} aria-label="Предыдущее фото"><Icon name="back" /></button><button type="button" className="gallery-nav next" onClick={event => { event.stopPropagation(); next() }} aria-label="Следующее фото"><Icon name="arrow" /></button><span className="gallery-counter">{Math.min(index, list.length - 1) + 1} / {list.length}</span></>}
+        <span className="gallery-zoom"><Icon name="scan" size={15} /> Развернуть</span>
+      </div>
+      {list.length > 1 && <div className="gallery-thumbs">{list.map((photo, photoIndex) => <button type="button" key={`${photo}-${photoIndex}`} className={photoIndex === index ? 'active' : ''} onClick={() => setIndex(photoIndex)} aria-label={`Фото ${photoIndex + 1}`}><img src={photo} alt={`${title}: фото ${photoIndex + 1}`} /></button>)}</div>}
+    </div>
+    {open && <div className="lightbox" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="Просмотр фотографий">
+      <button className="lightbox-close" type="button" onClick={() => setOpen(false)} aria-label="Закрыть">✕</button>
+      {list.length > 1 && <button className="lightbox-nav prev" type="button" onClick={event => { event.stopPropagation(); prev() }} aria-label="Предыдущее фото"><Icon name="back" size={28} /></button>}
+      <img src={list[Math.min(index, list.length - 1)]} alt={title} onClick={event => event.stopPropagation()} />
+      {list.length > 1 && <button className="lightbox-nav next" type="button" onClick={event => { event.stopPropagation(); next() }} aria-label="Следующее фото"><Icon name="arrow" size={28} /></button>}
+      {list.length > 1 && <span className="lightbox-counter">{Math.min(index, list.length - 1) + 1} / {list.length}</span>}
+    </div>}
+  </>
+}
+
+function ListingCard({ home, isFavorite, onFavorite, onApply, onOpen, showApply = true, showFavorite = true, showMeta = false, actions }: { home: Listing; isFavorite: boolean; onFavorite: () => void; onApply?: () => void; onOpen?: () => void; showApply?: boolean; showFavorite?: boolean; showMeta?: boolean; actions?: ReactNode }) {
+  return <article className={`listing-card${home.hidden ? ' is-hidden' : ''}`}>
+    <div className="listing-image">
+      <img src={photoUrl(home.image, 750)} alt={home.title} className={onOpen ? 'clickable' : ''} onClick={onOpen} />
+      <span className="status-pill">{home.hidden ? 'Скрыто' : home.free ? (home.moveInDate !== 'не указана' ? `Свободна с ${home.moveInDate}` : 'Свободна') : 'Ищет комнату'}</span>
+      {home.photos.length > 1 && <span className="photo-count"><Icon name="image" size={14} /> {home.photos.length}</span>}
+      {showFavorite && <button className={`heart-button ${isFavorite ? 'is-liked' : ''}`} aria-label={isFavorite ? 'Удалить объявление из избранного' : 'Сохранить объявление в избранное'} onClick={onFavorite}><Icon name="heart" /></button>}
+    </div>
+    <div className="listing-info">
+      <h3><button type="button" className="card-title-button" onClick={onOpen} disabled={!onOpen}>{home.title}</button></h3>
+      <b className="listing-price">{home.price.toLocaleString('ru-RU')} ₽ <small>/ месяц</small></b>
+      <p><Icon name="pin" size={16} /> {home.district ? `${home.district} · ` : ''}<MetroDots city={home.city} station={home.metro} /> {home.metro}{home.minutes != null ? ` · ${home.minutes} мин.` : ''}</p>
+      <p><Icon name="home" size={16} /> {roomsSummary(home)} · {home.area} м²</p>
+      <p className="listing-type-line">{rentalTypeLabel(home)} · {home.kind}</p>
+      {showMeta && <p className="listing-meta"><Icon name="calendar" size={15} /> Опубликовано {formatPublishedDate(home.createdAt)} · Откликов: {home.applicationsCount}</p>}
+      <div className="tag-row">{home.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
+      {actions && <div className="listing-actions">{actions}</div>}
+      {showApply && onApply && <button className="button button-lime full-button" onClick={onApply}>Откликнуться <Icon name="arrow" /></button>}
+    </div>
+  </article>
+}
+
+function Listings({ homes, favoriteIds, onFavorite, onOpen, go, notify, onApplied }: { homes: Listing[]; favoriteIds: Set<string>; onFavorite: (home: Listing) => void; onOpen: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void }) {
   const [filter, setFilter] = useState('Все объявления'); const [query, setQuery] = useState(''); const [filtersOpen, setFiltersOpen] = useState(false)
   const applyTo = async (home: Listing) => {
     try { await api.announcements.apply(home.id, DEFAULT_APPLICATION_MESSAGE); notify('Заявка отправлена. Чат с владельцем создан.'); onApplied() }
     catch (error) { notify(errorText(error)) }
   }
   const filteredHomes = homes.filter(home => (filter === 'Все объявления' || home.kind === filter) && `${home.title} ${home.metro} ${home.district}`.toLowerCase().includes(query.toLowerCase()))
-  return <><div className="page-heading"><div><span className="eyebrow">Жильё от участников сообщества</span><h1>Объявления о жилье</h1><p>Найди комнату или соседа для своей квартиры.</p></div><button className="button button-lime" onClick={() => go('publish')}><Icon name="plus" /> Разместить объявление</button></div><div className="listing-toolbar"><div className="segmented">{['Все объявления', 'Ищу соседа', 'Ищу комнату'].map(item => <button className={filter === item ? 'selected' : ''} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><label className="listing-search"><Icon name="search" size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Район, метро или адрес" /></label><button className={`button button-outline ${filtersOpen ? 'selected' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" /> Фильтры</button></div>{filtersOpen && <div className="advanced-filters"><label>Максимальная стоимость<input type="number" placeholder="40 000 ₽" /></label><label>Срок аренды<select><option>Любой срок</option><option>От года</option></select></label><label>Животные<select><option>Не важно</option><option>Можно с животными</option></select></label></div>}{filteredHomes.length === 0 ? <EmptyState title="Объявлений нет" text="По этому запросу пока ничего не найдено." action="Сбросить поиск" onClick={() => { setFilter('Все объявления'); setQuery('') }} /> : <div className="listing-grid">{filteredHomes.map(home => <ListingCard key={home.id} home={home} isFavorite={favoriteIds.has(home.id)} onFavorite={() => onFavorite(home)} onApply={() => void applyTo(home)} />)}</div>}</>
+  return <><div className="page-heading"><div><span className="eyebrow">Жильё от участников сообщества</span><h1>Объявления о жилье</h1><p>Найди комнату или соседа для своей квартиры.</p></div><button className="button button-lime" onClick={() => go('publish')}><Icon name="plus" /> Разместить объявление</button></div><div className="listing-toolbar"><div className="segmented">{['Все объявления', 'Ищу соседа', 'Ищу комнату'].map(item => <button className={filter === item ? 'selected' : ''} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><label className="listing-search"><Icon name="search" size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Район, метро или адрес" /></label><button className={`button button-outline ${filtersOpen ? 'selected' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" /> Фильтры</button></div>{filtersOpen && <div className="advanced-filters"><label>Максимальная стоимость<input type="number" placeholder="40 000 ₽" /></label><label>Срок аренды<select><option>Любой срок</option><option>От года</option></select></label><label>Животные<select><option>Не важно</option><option>Можно с животными</option></select></label></div>}{filteredHomes.length === 0 ? <EmptyState title="Объявлений нет" text="По этому запросу пока ничего не найдено." action="Сбросить поиск" onClick={() => { setFilter('Все объявления'); setQuery('') }} /> : <div className="listing-grid">{filteredHomes.map(home => <ListingCard key={home.id} home={home} isFavorite={favoriteIds.has(home.id)} onFavorite={() => onFavorite(home)} onOpen={() => onOpen(home)} onApply={() => void applyTo(home)} />)}</div>}</>
 }
 
-function Publish({ go, notify, onPublished }: { go: (to: string) => void; notify: (text: string) => void; onPublished: () => void | Promise<void> }) {
-  const [form, setForm] = useState({ title: '', room_price: '', total_rooms: '', area: '', move_in_date: '', city: '', street: '', house_number: '', district: '', metro_station: '', description: '' })
+function ListingPage({ listingId, userId, favorite, onFavorite, go, notify, onApplied }: { listingId: string | null; userId: string; favorite: boolean; onFavorite: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void | Promise<void> }) {
+  const [home, setHome] = useState<Listing | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!listingId) { setError('Объявление не найдено'); setLoading(false); return }
+    let cancelled = false
+    setLoading(true)
+    void api.announcements.get(listingId)
+      .then(item => { if (!cancelled) { setHome(toListing(item)); setError('') } })
+      .catch(err => { if (!cancelled) setError(errorText(err)) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [listingId])
+  if (loading) return <EmptyState title="Загрузка" text="Открываем объявление…" action="К объявлениям" onClick={() => go('listings')} />
+  if (error || !home) return <><button className="back-link" onClick={() => go('listings')}><Icon name="back" size={18} /> К объявлениям</button><EmptyState title="Объявление недоступно" text={error || 'Объявление не найдено'} action="К объявлениям" onClick={() => go('listings')} /></>
+  const isOwner = home.userId === userId
+  const applyTo = async () => {
+    try { await api.announcements.apply(home.id, DEFAULT_APPLICATION_MESSAGE); notify('Заявка отправлена. Чат с владельцем создан.'); await onApplied() }
+    catch (err) { notify(errorText(err)) }
+  }
+  return <>
+    <button className="back-link" onClick={() => go(isOwner ? 'my-listings' : 'listings')}><Icon name="back" size={18} /> {isOwner ? 'К моим объявлениям' : 'К объявлениям'}</button>
+    <div className="listing-detail">
+      <ListingGallery photos={home.photos} title={home.title} />
+      <section className="listing-detail-info content-card">
+        <div className="listing-detail-badges">
+          <span className="status-pill">{home.hidden ? 'Скрыто' : home.free ? 'Ищу соседа' : 'Ищу комнату'}</span>
+          <span className="rental-pill">{rentalTypeLabel(home)}</span>
+        </div>
+        <h1>{home.title}</h1>
+        <b className="listing-detail-price">{home.price.toLocaleString('ru-RU')} ₽ <small>/ месяц</small></b>
+        <div className="listing-detail-facts">
+          <p><Icon name="pin" size={17} /> {home.city}{home.district ? `, ${home.district}` : ''}</p>
+          <p><MetroDots city={home.city} station={home.metro} /> {home.metro}{home.minutes != null ? ` · ${home.minutes} мин.` : ''}</p>
+          {home.street && <p><Icon name="home" size={17} /> {home.street}{home.houseNumber ? `, ${home.houseNumber}` : ''}</p>}
+          <p><Icon name="home" size={17} /> {roomsSummary(home)} · {home.area} м²</p>
+          <p><Icon name="calendar" size={17} /> Заселение: {home.moveInDateIso ? `${home.moveInDate}` : 'дата не указана'}</p>
+          <p><Icon name="clock" size={17} /> Опубликовано {formatPublishedDate(home.createdAt)} · Откликов: {home.applicationsCount}</p>
+        </div>
+        {home.description && <div className="listing-detail-description"><h2>Описание</h2><p>{home.description}</p></div>}
+        {home.tags.length > 0 && <div className="tag-row">{home.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
+        <div className="listing-detail-actions">
+          {isOwner ? <><button className="button button-lime" onClick={() => go(`publish/${home.id}`)}>Редактировать объявление</button><button className="button button-outline" onClick={() => void onFavorite(home)}><Icon name="heart" /> {favorite ? 'Убрать из избранного' : 'В избранное'}</button></> : <><button className="button button-lime" onClick={() => void applyTo()}>Откликнуться <Icon name="arrow" /></button><button className="button button-outline" onClick={() => onFavorite(home)}><Icon name="heart" /> {favorite ? 'Убрать из избранного' : 'В избранное'}</button></>}
+        </div>
+      </section>
+    </div>
+  </>
+}
+
+function MyListings({ homes, go, notify, onChanged, onOpen, onLogout }: { homes: Listing[]; go: (to: string) => void; notify: (text: string) => void; onChanged: () => void | Promise<void>; onOpen: (home: Listing) => void; onLogout: () => void }) {
+  const [deleteTarget, setDeleteTarget] = useState<Listing | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const toggleHidden = async (home: Listing) => {
+    try {
+      await api.announcements.update(home.id, { hidden: !home.hidden })
+      notify(home.hidden ? 'Объявление снова опубликовано' : 'Объявление скрыто')
+      await onChanged()
+    } catch (error) { notify(errorText(error)) }
+  }
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await api.announcements.remove(deleteTarget.id)
+      notify('Объявление удалено')
+      setDeleteTarget(null)
+      await onChanged()
+    } catch (error) { notify(errorText(error)) }
+    finally { setDeleting(false) }
+  }
+  return <>
+    <div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Мои объявления</h1><p>Редактируйте, скрывайте или удаляйте свои объявления.</p></div><button className="button button-lime" onClick={() => go('publish')}><Icon name="plus" /> Разместить объявление</button></div>
+    <div className="my-profile-layout">
+      <ProfileMenu active="my-listings" go={go} onLogout={onLogout} />
+      <section className="content-card my-listings-card">
+        {homes.length === 0 ? <EmptyState title="У вас пока нет объявлений" text="Разместите первое объявление — и оно появится здесь." action="Разместить объявление" onClick={() => go('publish')} /> : <div className="listing-grid my-listings-grid">{homes.map(home => <ListingCard key={home.id} home={home} isFavorite={false} onFavorite={() => undefined} onOpen={() => onOpen(home)} showFavorite={false} showApply={false} showMeta actions={<>
+          <button className="button button-outline small" onClick={() => go(`publish/${home.id}`)}>Редактировать</button>
+          <button className="button button-outline small" onClick={() => void toggleHidden(home)}>{home.hidden ? 'Показать' : 'Скрыть'}</button>
+          <button className="button button-danger small" onClick={() => setDeleteTarget(home)}>Удалить</button>
+        </>} />)}</div>}
+      </section>
+    </div>
+    {deleteTarget && <div className="confirm-overlay" onClick={() => { if (!deleting) setDeleteTarget(null) }}>
+      <section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="delete-listing-title" onClick={event => event.stopPropagation()}>
+        <h2 id="delete-listing-title">Удалить объявление?</h2>
+        <p>Объявление «{deleteTarget.title}» и все его фотографии будут удалены без возможности восстановления.</p>
+        <div className="form-actions">
+          <button className="button button-outline" type="button" disabled={deleting} onClick={() => setDeleteTarget(null)}>Отмена</button>
+          <button className="button button-danger" type="button" disabled={deleting} onClick={() => void confirmDelete()}>{deleting ? 'Удаляем…' : 'Удалить'}</button>
+        </div>
+      </section>
+    </div>}
+  </>
+}
+
+function Publish({ editingId, go, notify, onPublished }: { editingId: string | null; go: (to: string) => void; notify: (text: string) => void; onPublished: () => void | Promise<void> }) {
+  const [form, setForm] = useState({
+    title: '',
+    rental_type: 'room' as 'room' | 'apartment',
+    room_price: '',
+    total_rooms: '',
+    area: '',
+    move_in_date: '',
+    city: '',
+    street: '',
+    house_number: '',
+    district: '',
+    metro_station: '',
+    minutes_to_metro: '',
+    description: '',
+  })
+  const [photos, setPhotos] = useState<string[]>([])
+  const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(Boolean(editingId))
   const metroOptions = getMetroStations(form.city)
+  const isApartment = form.rental_type === 'apartment'
   const update = (field: keyof typeof form, value: string) => setForm(current => ({ ...current, [field]: value, ...(field === 'city' ? { metro_station: '' } : {}) }))
+
+  useEffect(() => {
+    if (!editingId) return
+    let cancelled = false
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true)
+    void api.announcements.get(editingId)
+      .then(item => {
+        if (cancelled) return
+        const listing = toListing(item)
+        setForm({
+          title: listing.title,
+          rental_type: listing.rentalType,
+          room_price: String(listing.price),
+          total_rooms: String(listing.rooms),
+          area: String(listing.area),
+          move_in_date: listing.moveInDateIso,
+          city: listing.city,
+          street: listing.street,
+          house_number: listing.houseNumber,
+          district: listing.district,
+          metro_station: listing.metro === 'метро не указано' ? '' : listing.metro,
+          minutes_to_metro: listing.minutes != null ? String(listing.minutes) : '',
+          description: listing.description,
+        })
+        setPhotos(listing.photos.filter(url => url !== LISTING_PLACEHOLDER))
+      })
+      .catch(error => { if (!cancelled) notify(errorText(error)) })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [editingId, notify])
+
+  const onFilesChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ''
+    if (files.length === 0) return
+    const remaining = 10 - photos.length
+    if (remaining <= 0) { notify('Можно загрузить не более 10 фотографий'); return }
+    if (files.length > remaining) notify(`Можно добавить ещё ${remaining} фото — лишние не загружены`)
+    const selected = files.slice(0, remaining)
+    setUploading(true)
+    try {
+      for (const file of selected) {
+        const result = await api.uploads.image(file)
+        setPhotos(current => current.length < 10 ? [...current, result.url] : current)
+      }
+    } catch (error) { notify(errorText(error)) }
+    finally { setUploading(false) }
+  }
+  const removePhoto = (index: number) => setPhotos(current => current.filter((_, photoIndex) => photoIndex !== index))
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const required = [form.title, form.room_price, form.total_rooms, form.area, form.move_in_date, form.city, form.street, form.house_number, form.district]
+    const required = [form.title, form.room_price, form.total_rooms, form.area, form.move_in_date, form.city, form.street, form.house_number]
     if (required.some(value => !value.trim())) { notify('Заполните обязательные поля объявления'); return }
-    if (Number(form.room_price) < 0) { notify('Стоимость комнаты не может быть отрицательной'); return }
-    if (Number(form.total_rooms) < 1) { notify('Укажите количество комнат'); return }
+    if (Number(form.room_price) < 0) { notify(isApartment ? 'Стоимость квартиры не может быть отрицательной' : 'Стоимость комнаты не может быть отрицательной'); return }
+    if (Number(form.total_rooms) < 0) { notify(isApartment ? 'Укажите количество комнат' : 'Укажите количество свободных комнат'); return }
     if (Number(form.area) < 1) { notify('Площадь квартиры должна быть больше нуля'); return }
+    if (photos.length > 10) { notify('Можно загрузить не более 10 фотографий'); return }
     setBusy(true)
     try {
-      await api.announcements.create({
+      const payload: AnnouncementPayload = {
+        title: form.title.trim(),
+        rental_type: form.rental_type,
         room_price: Number(form.room_price),
         total_rooms: Number(form.total_rooms),
         area: Number(form.area),
         move_in_date: form.move_in_date,
-        description: form.description.trim() || form.title.trim(),
-        address: { city: form.city, street: form.street.trim(), house_number: form.house_number.trim(), district: form.district.trim(), metro_station: metroOptions.length > 0 ? form.metro_station : '' },
-      })
-      notify('Объявление опубликовано')
-      await onPublished()
-      go('listings')
+        description: form.description.trim() || null,
+        address: {
+          city: form.city,
+          street: form.street.trim(),
+          house_number: form.house_number.trim(),
+          district: form.district.trim(),
+          metro_station: metroOptions.length > 0 ? form.metro_station : '',
+          ...(form.minutes_to_metro.trim() ? { minutes_to_metro: Number(form.minutes_to_metro) } : {}),
+        },
+        photos: photos.map((url, index) => ({ url, is_main: index === 0, position: index })),
+      }
+      if (editingId) {
+        await api.announcements.update(editingId, payload)
+        notify('Объявление обновлено')
+        await onPublished()
+        go('my-listings')
+      } else {
+        await api.announcements.create(payload)
+        notify('Объявление опубликовано')
+        await onPublished()
+        go('listings')
+      }
     } catch (error) { notify(errorText(error)) }
     finally { setBusy(false) }
   }
-  return <><button className="back-link" onClick={() => go('listings')}><Icon name="back" /> К объявлениям</button><div className="page-heading"><div><h1>Расскажи о квартире</h1><p>Заполни детали — и подходящий сосед сможет откликнуться.</p></div></div><form className="publish-form" onSubmit={submit} noValidate><section className="form-section"><h2>Основная информация</h2><div className="form-grid"><label className="wide-field">Заголовок объявления<input required value={form.title} onChange={event => update('title', event.target.value)} placeholder="Например, комната в уютной квартире" /></label><label>Стоимость комнаты в месяц<input required type="number" min={0} value={form.room_price} onChange={event => update('room_price', event.target.value)} placeholder="25 000 ₽" /></label><label>Город<SearchableSelect value={form.city} options={CITIES} onChange={value => update('city', value)} placeholder="Начните вводить город" ariaLabel="Город" /></label><label>Район<input required value={form.district} onChange={event => update('district', event.target.value)} placeholder="Например, Центральный" /></label><label>Метро{metroOptions.length > 0 ? <SearchableSelect value={form.metro_station} options={metroOptions} onChange={value => update('metro_station', value)} placeholder="Начните вводить станцию" ariaLabel="Станция метро" /> : <input value="" readOnly disabled placeholder={form.city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label><label>Улица<input required value={form.street} onChange={event => update('street', event.target.value)} placeholder="ул. Тульская" /></label><label>Дом<input required value={form.house_number} onChange={event => update('house_number', event.target.value)} placeholder="15" /></label><label>Дата заселения<input required type="date" value={form.move_in_date} onChange={event => update('move_in_date', event.target.value)} /></label><label>Количество комнат<select required value={form.total_rooms} onChange={event => update('total_rooms', event.target.value)}><option value="">Выберите</option>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {pluralizeCount(index + 1, 'комната', 'комнаты', 'комнат')}</option>)}</select></label><label>Площадь квартиры, м²<input required type="number" min={1} value={form.area} onChange={event => update('area', event.target.value)} placeholder="54" /></label><label className="wide-field">Описание<textarea value={form.description} onChange={event => update('description', event.target.value)} placeholder="Расскажи о квартире, соседях и условиях проживания." /></label></div></section><div className="form-actions"><button type="button" className="button button-outline" onClick={() => go('listings')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy}>{busy ? 'Публикуем…' : 'Опубликовать объявление'} <Icon name="arrow" /></button></div></form></>
+
+  if (loading) return <EmptyState title="Загрузка" text="Загружаем объявление…" action="К моим объявлениям" onClick={() => go('my-listings')} />
+
+  const priceLabel = isApartment ? 'Стоимость квартиры в месяц' : 'Стоимость комнаты в месяц'
+  const roomsLabel = isApartment ? 'Количество комнат' : 'Количество свободных комнат'
+  const titlePlaceholder = isApartment ? 'Например, светлая студия у метро' : 'Например, уютная комната в двушке'
+  const roomsHint = isApartment ? 'Выберите «Студия», если в квартире нет отдельной комнаты.' : 'Укажите, сколько свободных комнат вы готовы сдать.'
+
+  return <>
+    <button className="back-link" onClick={() => go(editingId ? 'my-listings' : 'listings')}><Icon name="back" /> {editingId ? 'К моим объявлениям' : 'К объявлениям'}</button>
+    <div className="page-heading"><div><h1>{editingId ? 'Редактировать объявление' : 'Расскажи о квартире'}</h1><p>{editingId ? 'Обновите характеристики и фотографии объявления.' : 'Заполни детали — и подходящий сосед сможет откликнуться.'}</p></div></div>
+    <form className="publish-form" onSubmit={submit} noValidate>
+      <section className="form-section">
+        <h2>Основная информация</h2>
+        <div className="form-grid">
+          <label className="wide-field">Заголовок объявления<input required value={form.title} onChange={event => update('title', event.target.value)} placeholder={titlePlaceholder} /></label>
+          <div className="wide-field rental-toggle" role="group" aria-label="Что вы сдаёте">
+            <button type="button" className={form.rental_type === 'room' ? 'active' : ''} onClick={() => update('rental_type', 'room')}>Сдаю комнату</button>
+            <button type="button" className={form.rental_type === 'apartment' ? 'active' : ''} onClick={() => update('rental_type', 'apartment')}>Сдаю квартиру</button>
+          </div>
+          <label>{priceLabel}<input required type="number" min={0} value={form.room_price} onChange={event => update('room_price', event.target.value)} placeholder={isApartment ? '45 000 ₽' : '25 000 ₽'} /></label>
+          <label>Город<SearchableSelect value={form.city} options={CITIES} onChange={value => update('city', value)} placeholder="Начните вводить город" ariaLabel="Город" /></label>
+          <label>Район<input value={form.district} onChange={event => update('district', event.target.value)} placeholder="Можно не указывать" /></label>
+          <label>Метро{metroOptions.length > 0 ? <SearchableSelect value={form.metro_station} options={metroOptions} onChange={value => update('metro_station', value)} placeholder="Начните вводить станцию" ariaLabel="Станция метро" renderOption={option => <span className="metro-option"><MetroDots city={form.city} station={option} />{option}</span>} /> : <input value="" readOnly disabled placeholder={form.city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label>
+          <label>Минут до метро<input type="number" min={0} max={120} value={form.minutes_to_metro} disabled={metroOptions.length === 0} onChange={event => update('minutes_to_metro', event.target.value)} placeholder="Например, 7" /></label>
+          <label>Улица<input required value={form.street} onChange={event => update('street', event.target.value)} placeholder="ул. Тульская" /></label>
+          <label>Дом<input required value={form.house_number} onChange={event => update('house_number', event.target.value)} placeholder="15" /></label>
+          <label>Дата заселения<input required type="date" value={form.move_in_date} onChange={event => update('move_in_date', event.target.value)} /></label>
+          <label>{roomsLabel}<select required value={form.total_rooms} onChange={event => update('total_rooms', event.target.value)}><option value="">Выберите</option><option value="0">Студия</option>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {pluralizeCount(index + 1, isApartment ? 'комната' : 'свободная комната', isApartment ? 'комнаты' : 'свободные комнаты', isApartment ? 'комнат' : 'свободных комнат')}</option>)}</select><small className="field-hint">{roomsHint}</small></label>
+          <label>Площадь квартиры, м²<input required type="number" min={1} value={form.area} onChange={event => update('area', event.target.value)} placeholder="54" /></label>
+          <label className="wide-field">Описание<textarea value={form.description} onChange={event => update('description', event.target.value)} placeholder="Расскажи о квартире, соседях и условиях проживания." /></label>
+        </div>
+      </section>
+      <section className="form-section">
+        <h2>Фотографии</h2>
+        <p className="muted">Загрузите до 10 фотографий. Первая фотография будет главной в карточке объявления.</p>
+        <div className="listing-photo-uploader">
+          {photos.map((url, index) => <div className="photo-tile" key={`${url}-${index}`}>
+            <img src={photoUrl(url, 320)} alt={`Фото ${index + 1}`} />
+            {index === 0 && <span className="main-photo-badge">Главное</span>}
+            <button type="button" className="photo-remove" onClick={() => removePhoto(index)} aria-label={`Удалить фото ${index + 1}`}>×</button>
+          </div>)}
+          {photos.length < 10 && <label className="photo-add-tile">
+            <Icon name={uploading ? 'scan' : 'plus'} size={22} />
+            <span>{uploading ? 'Загружаем…' : 'Добавить фото'}</span>
+            <input type="file" accept="image/*" multiple onChange={onFilesChange} hidden disabled={uploading} />
+          </label>}
+        </div>
+        <p className="muted photo-counter">{photos.length}/10</p>
+      </section>
+      <div className="form-actions"><button type="button" className="button button-outline" onClick={() => go(editingId ? 'my-listings' : 'listings')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy || uploading}>{busy ? 'Сохраняем…' : editingId ? 'Сохранить изменения' : 'Опубликовать объявление'} <Icon name="arrow" /></button></div>
+    </form>
+  </>
+}
+
+type ProfileMenuKey = 'details' | 'questionnaire' | 'my-listings' | 'favorites' | 'matches' | 'notifications'
+
+function ProfileMenu({ active, go, onLogout }: { active: ProfileMenuKey; go: (to: string) => void; onLogout: () => void }) {
+  return <aside className="profile-menu content-card">
+    <button className={active === 'details' ? 'selected' : ''} onClick={() => go('profile')}><Icon name="user" /> Личные данные</button>
+    <button className={active === 'questionnaire' ? 'selected' : ''} onClick={() => go('questionnaire')}><Icon name="image" /> Моя анкета</button>
+    <button className={active === 'my-listings' ? 'selected' : ''} onClick={() => go('my-listings')}><Icon name="home" /> Мои объявления</button>
+    <button className={active === 'favorites' ? 'selected' : ''} onClick={() => go('favorites')}><Icon name="heart" /> Избранное</button>
+    <button className={active === 'matches' ? 'selected' : ''} onClick={() => go('matches')}><Icon name="heart" /> Совпадения</button>
+    <button className={active === 'notifications' ? 'selected' : ''} onClick={() => go('notifications')}><Icon name="bell" /> Уведомления</button>
+    <button onClick={onLogout}><Icon name="close" /> Выйти из аккаунта</button>
+  </aside>
 }
 
 function MyProfile({ go, onLogout }: { go: (to: string) => void; onLogout: () => void }) {
@@ -691,11 +1024,11 @@ function MyProfile({ go, onLogout }: { go: (to: string) => void; onLogout: () =>
   const genderLabel = profile?.gender === 'male' ? 'Мужской' : profile?.gender === 'female' ? 'Женский' : '—'
   const filledFields = [profile?.first_name, profile?.age, profile?.city, profile?.district, profile?.bio, profile?.photo_url, profile?.hobbies, profile?.bad_habits, profile?.preferences].filter(Boolean).length
   const completeness = profile ? Math.round((filledFields / 9) * 100) : 0
-  return <><div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Мой профиль</h1><p>Здесь собраны данные аккаунта. Редактирование доступно только в разделе «Моя анкета».</p></div><button className="button button-lime" onClick={() => go('questionnaire')}>Редактировать анкету</button></div><div className="my-profile-layout"><aside className="profile-menu content-card"><button className="selected"><Icon name="user" /> Личные данные</button><button onClick={() => go('questionnaire')}><Icon name="image" /> Моя анкета</button><button onClick={() => go('favorites')}><Icon name="heart" /> Избранное</button><button onClick={() => go('matches')}><Icon name="heart" /> Совпадения</button><button onClick={() => go('notifications')}><Icon name="bell" /> Уведомления</button><button onClick={onLogout}><Icon name="close" /> Выйти из аккаунта</button></aside><section className="content-card profile-details"><div className="profile-cover"><img src={profilePhoto(profile)} alt={displayName} /><div><h2>{displayName}</h2><p><Icon name="pin" size={16} /> {profile ? `${profile.city} · ${profile.district}` : 'Анкета пока не заполнена'}</p></div><span className="status-pill">Анкета заполнена на {completeness}%</span></div><div className="profile-field-list"><div className="profile-field"><span>Имя</span><b>{profile?.first_name || '—'}</b></div><div className="profile-field"><span>Возраст</span><b>{profile?.age ?? '—'}</b></div><div className="profile-field"><span>Пол</span><b>{genderLabel}</b></div><div className="profile-field"><span>Электронная почта</span><b>{user?.email ?? '—'}</b></div><div className="profile-field"><span>Город</span><b>{profile?.city || '—'}</b></div><div className="profile-field"><span>Район</span><b>{profile?.district || '—'}</b></div><div className="profile-field"><span>Метро</span><b>{profile?.metro_station || 'не указано'}</b></div></div><div className="profile-stat-row"><div><b>{profile ? '✓' : '—'}</b><span>Анкета</span></div><div><b>{roleLabel}</b><span>Роль</span></div><div><b>{completeness}%</b><span>Заполненность</span></div></div><div className="profile-readonly-note"><span>Личные данные доступны только для просмотра. Изменить имя, город, метро и остальные сведения можно в разделе «Моя анкета».</span><button className="button button-lime" onClick={() => go('questionnaire')}>Перейти в анкету</button></div></section></div></>
+  return <><div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Мой профиль</h1><p>Здесь собраны данные аккаунта. Редактирование доступно только в разделе «Моя анкета».</p></div><button className="button button-lime" onClick={() => go('questionnaire')}>Редактировать анкету</button></div><div className="my-profile-layout"><ProfileMenu active="details" go={go} onLogout={onLogout} /><section className="content-card profile-details"><div className="profile-cover"><img src={profilePhoto(profile)} alt={displayName} /><div><h2>{displayName}</h2><p><Icon name="pin" size={16} /> {profile ? `${profile.city} · ${profile.district}` : 'Анкета пока не заполнена'}</p></div><span className="status-pill">Анкета заполнена на {completeness}%</span></div><div className="profile-field-list"><div className="profile-field"><span>Имя</span><b>{profile?.first_name || '—'}</b></div><div className="profile-field"><span>Возраст</span><b>{profile?.age ?? '—'}</b></div><div className="profile-field"><span>Пол</span><b>{genderLabel}</b></div><div className="profile-field"><span>Электронная почта</span><b>{user?.email ?? '—'}</b></div><div className="profile-field"><span>Город</span><b>{profile?.city || '—'}</b></div><div className="profile-field"><span>Район</span><b>{profile?.district || '—'}</b></div><div className="profile-field"><span>Метро</span><b>{profile?.metro_station ? <><MetroDots city={profile.city} station={profile.metro_station} /> {profile.metro_station}</> : 'не указано'}</b></div></div><div className="profile-stat-row"><div><b>{profile ? '✓' : '—'}</b><span>Анкета</span></div><div><b>{roleLabel}</b><span>Роль</span></div><div><b>{completeness}%</b><span>Заполненность</span></div></div><div className="profile-readonly-note"><span>Личные данные доступны только для просмотра. Изменить имя, город, метро и остальные сведения можно в разделе «Моя анкета».</span><button className="button button-lime" onClick={() => go('questionnaire')}>Перейти в анкету</button></div></section></div></>
 }
 
-function Favorites({ people, homes, go, onOpen, onUnlike, onFavorite }: { people: Person[]; homes: Listing[]; go: (to: string) => void; onOpen: (person: Person) => void; onUnlike: (id: string) => void; onFavorite: (home: Listing) => void }) {
-  return <><button className="back-link" onClick={() => go('profile')}><Icon name="back" size={18} /> Назад в личный кабинет</button><div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Избранное</h1><p>Анкеты людей и объявления о комнатах, которые вы сохранили.</p></div></div><div className="favorites-layout"><section className="favorites-section"><h2>Анкеты</h2>{people.length === 0 ? <div className="favorites-empty">Вы пока не добавили в избранное ни одной анкеты. <button className="text-button" onClick={() => go('browse')}>Перейти к поиску</button></div> : <div className="people-grid">{people.map(person => <PersonCard key={person.id} person={person} liked onLike={() => onUnlike(person.id)} onOpen={() => onOpen(person)} />)}</div>}</section><section className="favorites-section"><h2>Объявления и комнаты</h2>{homes.length === 0 ? <div className="favorites-empty">Сохранённых объявлений пока нет. <button className="text-button" onClick={() => go('listings')}>Смотреть объявления</button></div> : <div className="listing-grid">{homes.map(home => <ListingCard key={home.id} home={home} isFavorite onFavorite={() => onFavorite(home)} showApply={false} />)}</div>}</section></div></>
+function Favorites({ people, homes, go, onOpen, onOpenListing, onUnlike, onFavorite }: { people: Person[]; homes: Listing[]; go: (to: string) => void; onOpen: (person: Person) => void; onOpenListing: (home: Listing) => void; onUnlike: (id: string) => void; onFavorite: (home: Listing) => void }) {
+  return <><button className="back-link" onClick={() => go('profile')}><Icon name="back" size={18} /> Назад в личный кабинет</button><div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Избранное</h1><p>Анкеты людей и объявления о комнатах, которые вы сохранили.</p></div></div><div className="favorites-layout"><section className="favorites-section"><h2>Анкеты</h2>{people.length === 0 ? <div className="favorites-empty">Вы пока не добавили в избранное ни одной анкеты. <button className="text-button" onClick={() => go('browse')}>Перейти к поиску</button></div> : <div className="people-grid">{people.map(person => <PersonCard key={person.id} person={person} liked onLike={() => onUnlike(person.id)} onOpen={() => onOpen(person)} />)}</div>}</section><section className="favorites-section"><h2>Объявления и комнаты</h2>{homes.length === 0 ? <div className="favorites-empty">Сохранённых объявлений пока нет. <button className="text-button" onClick={() => go('listings')}>Смотреть объявления</button></div> : <div className="listing-grid">{homes.map(home => <ListingCard key={home.id} home={home} isFavorite onFavorite={() => onFavorite(home)} onOpen={() => onOpenListing(home)} showApply={false} />)}</div>}</section></div></>
 }
 
 function Matches({ people, selfImage, go, onOpen }: { people: Person[]; selfImage: string; go: (to: string) => void; onOpen: (person: Person) => void }) { return <><div className="page-heading"><div><span className="eyebrow">Взаимный интерес</span><h1>Ваши совпадения</h1><p>Когда вы нравитесь друг другу — можно начинать общаться.</p></div></div>{people.length === 0 && <p className="muted">Совпадений пока нет — отметьте подходящие анкеты в поиске.</p>}<div className="match-grid">{people.slice(0, 12).map((person, index) => <article className="match-card" key={person.id}><div className="match-images"><img src={photoUrl(person.image, 500)} alt={person.name} /><span>♡</span><img src={selfImage} alt="Вы" /></div><div className="match-card-info"><span className="eyebrow">Совпадение {person.match}%</span><h3>{person.name}, {person.age}</h3><p>{person.district} · до {person.budget.toLocaleString('ru-RU')} ₽ / мес.</p><div className="card-actions"><button className="button button-outline" onClick={() => onOpen(person)}>Анкета</button><button className="button button-lime" onClick={() => go('messages')}><Icon name="message" /> Написать</button></div></div>{index === 0 && <span className="new-badge">Новое</span>}</article>)}</div></> }

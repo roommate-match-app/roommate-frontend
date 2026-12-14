@@ -19,6 +19,7 @@ import type {
   Preferences,
   Profile,
   RatingSummary,
+  RentalType,
   Review,
   TokenPair,
   UUID,
@@ -178,6 +179,29 @@ export interface CandidateFilters {
   offset?: number
 }
 
+export interface AnnouncementPayload {
+  title?: string | null
+  rental_type?: RentalType
+  hidden?: boolean
+  room_price?: number
+  total_rooms?: number
+  area?: number
+  move_in_date?: string
+  description?: string | null
+  free?: boolean
+  address?: {
+    city: string
+    street: string
+    house_number: string
+    district: string
+    metro_station: string
+    minutes_to_metro?: number
+  }
+  rules?: AnnouncementRules
+  amenities?: AnnouncementAmenities
+  photos?: { url: string; is_main?: boolean; position?: number }[]
+}
+
 export const api = {
   auth: {
     register: (email: string, password: string) =>
@@ -278,23 +302,18 @@ export const api = {
           free: filters.free === undefined ? undefined : String(filters.free),
         })}`,
       ),
-    create: (payload: {
-      room_price: number
-      total_rooms: number
-      area: number
-      move_in_date: string
-      description?: string
-      address: {
-        city: string
-        street: string
-        house_number: string
-        district: string
-        metro_station: string
-        minutes_to_metro?: number
-      }
-      rules?: AnnouncementRules
-      amenities?: AnnouncementAmenities
-    }) => apiFetch<Announcement>('/api/announcements', jsonBody(payload)),
+    mine: () => apiFetch<Announcement[]>('/api/announcements/mine'),
+    get: (announcementId: UUID) =>
+      apiFetch<Announcement>(`/api/announcements/${announcementId}`),
+    create: (payload: AnnouncementPayload) =>
+      apiFetch<Announcement>('/api/announcements', jsonBody(payload)),
+    update: (announcementId: UUID, payload: AnnouncementPayload) =>
+      apiFetch<Announcement>(`/api/announcements/${announcementId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+    remove: (announcementId: UUID) =>
+      apiFetch<void>(`/api/announcements/${announcementId}`, { method: 'DELETE' }),
     apply: (announcementId: UUID, message: string) =>
       apiFetch<Application>(
         `/api/announcements/${announcementId}/applications`,
