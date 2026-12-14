@@ -188,7 +188,6 @@ export interface AnnouncementPayload {
   area?: number
   move_in_date?: string
   description?: string | null
-  free?: boolean
   address?: {
     city: string
     street: string
@@ -291,7 +290,7 @@ export const api = {
       district?: string
       metro_station?: string
       max_price?: number
-      free?: boolean
+      rental_type?: RentalType
     } = {}) =>
       apiFetch<Announcement[]>(
         `/api/announcements${queryString({
@@ -299,7 +298,7 @@ export const api = {
           district: filters.district,
           metro_station: filters.metro_station,
           max_price: filters.max_price,
-          free: filters.free === undefined ? undefined : String(filters.free),
+          rental_type: filters.rental_type,
         })}`,
       ),
     mine: () => apiFetch<Announcement[]>('/api/announcements/mine'),

@@ -169,7 +169,6 @@ export interface Announcement {
   move_in_date: string
   description: string | null
   created_at: string
-  free: boolean
   address: Address | null
   rules: AnnouncementRules | null
   amenities: AnnouncementAmenities | null

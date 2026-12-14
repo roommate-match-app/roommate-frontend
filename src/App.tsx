@@ -70,6 +70,7 @@ const photoUrl = (id: string, width = 720) => id.startsWith('http') || id.starts
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, string> = {
     coffee: 'M17 9h1.5a2.5 2.5 0 0 1 0 5H17M3 9h14v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 3v2m3-2v2m3-2v2',
+    logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14',
     scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3',
@@ -174,7 +175,7 @@ function App() {
   const favoritePeople = useMemo(() => candidates.filter(person => liked.includes(person.id)), [candidates, liked])
   const favoriteHomes = useMemo(() => listings.filter(home => favoriteHomeIds.has(home.id)), [listings, favoriteHomeIds])
   if (!ready) return <div className="app-frame"><main className="page-content"><EmptyState title="Загрузка" text="Проверяем вход в аккаунт…" action="Обновить" onClick={() => window.location.reload()} /></main></div>
-  if (route === 'home') return <><Landing go={go} onInfo={setInfo} signedIn={signedIn} name={accountName} avatar={profilePhoto(profile)} />{info && <InfoModal kind={info} onClose={() => setInfo(null)} />}</>
+  if (route === 'home') return <><Landing go={go} onInfo={setInfo} signedIn={signedIn} name={accountName} avatar={profilePhoto(profile)} onLogout={handleLogout} />{info && <InfoModal kind={info} onClose={() => setInfo(null)} />}</>
   if (route === 'auth') return <Auth go={go} onDone={() => go('browse')} />
   return <div className="app-frame"><AppHeader go={go} route={route} signedIn={signedIn} name={accountName} avatar={profilePhoto(profile)} unread={notifications.length} onLogout={handleLogout} /><main className="page-content">
     {route === 'browse' && <Browse key={routeParam === 'map' ? 'map' : 'list'} initialView={routeParam === 'map' ? 'map' : 'list'} people={candidates} homes={listings} interested={interested} liked={liked} onLike={toggleLike} onOpen={openPerson} onOpenListing={openListing} go={go} />}
@@ -304,7 +305,7 @@ function InfoModal({ kind, onClose }: { kind: InfoKind; onClose: () => void }) {
     </section>
   </div>
 }
-function LandingDesktop({ go, onInfo, signedIn, name, avatar }: { go: (to: string) => void; onInfo: (kind: InfoKind) => void; signedIn: boolean; name: string; avatar: string }) {
+function LandingDesktop({ go, onInfo, signedIn, name, avatar, onLogout }: { go: (to: string) => void; onInfo: (kind: InfoKind) => void; signedIn: boolean; name: string; avatar: string; onLogout: () => void }) {
   const [activeValue, setActiveValue] = useState(0)
   const [slide, setSlide] = useState(0)
   const criterion = valueCriteria[activeValue]
@@ -320,7 +321,10 @@ function LandingDesktop({ go, onInfo, signedIn, name, avatar }: { go: (to: strin
         </nav>
         <div className="lp-head-actions">
           {signedIn ? (
-            <button className="lp-login account-chip" type="button" onClick={() => go('profile')}><img src={avatar} alt="" /><span>{name || 'Мой профиль'}</span></button>
+            <div className="lp-account-wrap">
+              <button className="lp-login account-chip" type="button" onClick={() => go('profile')}><img src={avatar} alt="" /><span>{name || 'Мой профиль'}</span></button>
+              <button className="logout-icon-button" type="button" aria-label="Выйти из аккаунта" title="Выйти из аккаунта" onClick={onLogout}><Icon name="logout" size={20} /></button>
+            </div>
           ) : (
             <><button className="lp-login" type="button" onClick={() => go('auth')}>Войти</button><button className="lp-register" type="button" onClick={() => go('register')}>Регистрация</button></>
           )}
@@ -437,10 +441,10 @@ function LandingDesktop({ go, onInfo, signedIn, name, avatar }: { go: (to: strin
   </div>
 }
 
-function Landing({ go, onInfo, signedIn, name, avatar }: { go: (to: string) => void; onInfo: (kind: InfoKind) => void; signedIn: boolean; name: string; avatar: string }) {
+function Landing({ go, onInfo, signedIn, name, avatar, onLogout }: { go: (to: string) => void; onInfo: (kind: InfoKind) => void; signedIn: boolean; name: string; avatar: string; onLogout: () => void }) {
   const isDesktop = useReferenceLayout()
-  if (isDesktop) return <LandingDesktop go={go} onInfo={onInfo} signedIn={signedIn} name={name} avatar={avatar} />
-  return <div className="landing landing-responsive"><header className="landing-header"><Brand go={go} /><nav><button onClick={() => go('browse')}>Найти соседа</button><button onClick={() => go('listings')}>Есть жильё</button><a href="#how">Как это работает</a></nav><div>{signedIn ? <button className="button button-lime small account-chip" onClick={() => go('profile')}><img src={avatar} alt="" />{name || 'Мой профиль'}</button> : <><button className="text-button" onClick={() => go('auth')}>Войти</button><button className="button button-lime small" onClick={() => go('register')}>Регистрация</button></>}</div></header>
+  if (isDesktop) return <LandingDesktop go={go} onInfo={onInfo} signedIn={signedIn} name={name} avatar={avatar} onLogout={onLogout} />
+  return <div className="landing landing-responsive"><header className="landing-header"><Brand go={go} /><nav><button onClick={() => go('browse')}>Найти соседа</button><button onClick={() => go('listings')}>Есть жильё</button><a href="#how">Как это работает</a></nav><div>{signedIn ? <div className="landing-account"><button className="button button-lime small account-chip" onClick={() => go('profile')}><img src={avatar} alt="" />{name || 'Мой профиль'}</button><button className="logout-icon-button" type="button" aria-label="Выйти из аккаунта" title="Выйти из аккаунта" onClick={onLogout}><Icon name="logout" size={19} /></button></div> : <><button className="text-button" onClick={() => go('auth')}>Войти</button><button className="button button-lime small" onClick={() => go('register')}>Регистрация</button></>}</div></header>
       <section className="hero-section"><div className="hero-copy"><span className="eyebrow">Сервис совместной аренды</span><h1>Найди соседа,<br />с которым<br /><mark>комфортно жить.</mark></h1><p>Подбирай людей по бюджету, району, привычкам<br className="desktop-only" /> и образу жизни — а потом ищите жильё вместе.</p><div className="button-row"><button className="button button-lime" onClick={() => go('browse')}>Найти соседа <Icon name="arrow" /></button><button className="button button-outline" onClick={() => go('publish')}>У меня уже есть жильё</button></div><div className="social-proof"><div className="avatar-stack">{people.slice(0, 4).map(person => <img key={person.id} src={photoUrl(person.image, 80)} alt="" />)}</div><span>Уже <b>более 5 000 человек</b><br />нашли своих соседей</span></div></div><div className="hero-people"><span className="hand-note">Разные люди<br />одна цель ↘</span>{people.slice(0, 2).map((person, index) => <article className={`mini-person mini-person-${index + 1}`} key={person.id}><img src={photoUrl(person.image, 520)} alt={person.name} /><button className="float-heart" onClick={() => go('browse')}><Icon name="heart" /></button><div className="mini-person-info"><b>{person.name}, {person.age}</b><span>Ищет соседа</span><span>До {person.budget.toLocaleString('ru-RU')} ₽</span><small><Icon name="pin" size={14} /> {person.district} · {person.metro}</small><div className="tag-row">{person.tags.slice(0, 2).map(tag => <span className="tag" key={tag}>{tag}</span>)}</div></div></article>)}</div></section>
       <section id="how" className="how-section"><h2>Как это работает?</h2><div className="steps-grid">{[{ n: '01', icon: 'user', title: 'Заполни анкету', desc: 'Расскажи о себе и укажи условия будущей аренды.' }, { n: '02', icon: 'search', title: 'Найди подходящего соседа', desc: 'Используй фильтры и смотри анкеты других пользователей.' }, { n: '03', icon: 'heart', title: 'Получите совпадение', desc: 'Если интерес взаимный — открывается чат, где можно всё обсудить.' }].map(step => <article className="step-card" key={step.n}><div className="step-top"><span>{step.n}</span><Icon name={step.icon} size={25} /></div><h3>{step.title}</h3><p>{step.desc}</p></article>)}</div></section>
       <section className="values-section"><div><h2>Важно не только,<br />сколько вы готовы платить.</h2><p>Найди человека, с которым совпадают не только<br />бюджет и район, но и бытовые привычки.</p><div className="value-chips">{[['wallet', 'Бюджет'], ['pin', 'Район и метро'], ['moon', 'Режим дня'], ['paw', 'Животные'], ['message', 'Отношение к шуму'], ['user', 'Гости'], ['star', 'Интересы']].map(([icon, text]) => <span className="value-chip" key={text}><Icon name={icon} size={19} />{text}</span>)}</div></div><img className="values-photo" src={photoUrl(listingPhotos[0], 700)} alt="Уютная квартира" /></section>
@@ -479,22 +483,144 @@ function Auth({ go, onDone }: { go: (to: string) => void; onDone: () => void }) 
 }
 
 function Browse({ people, homes, interested, liked, onLike, onOpen, onOpenListing, go, initialView = 'list' }: { people: Person[]; homes: Listing[]; interested: Person[]; liked: string[]; onLike: (id: string) => void; onOpen: (person: Person) => void; onOpenListing: (home: Listing) => void; go: (to: string) => void; initialView?: 'list' | 'map' }) {
-  const [query, setQuery] = useState(''); const [maxBudget, setMaxBudget] = useState(''); const [district, setDistrict] = useState(''); const [showFilters, setShowFilters] = useState(false); const [sort, setSort] = useState('Совпадению'); const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView)
-  const filtered = useMemo(() => people.filter(person => person.name.toLowerCase().includes(query.toLowerCase()) && (!maxBudget || person.budget <= Number(maxBudget)) && (!district || person.district === district)).sort((a, b) => sort === 'Бюджету' ? a.budget - b.budget : b.match - a.match), [people, query, maxBudget, district, sort])
-  const filteredHomes = useMemo(() => homes.filter(home => `${home.title} ${home.metro} ${home.district} ${home.city}`.toLowerCase().includes(query.toLowerCase()) && (!maxBudget || home.price <= Number(maxBudget))), [homes, query, maxBudget])
-  return <><div className="page-heading browse-heading"><div><h1>Найди своего соседа</h1><p>Настрой фильтры и посмотри, кто тоже сейчас ищет жильё.</p></div>{interested.length > 0 && <button className="interest-banner" onClick={() => go('matches')}><div className="avatar-stack">{interested.slice(0, 3).map(person => <img key={person.id} src={photoUrl(person.image, 70)} alt="" />)}</div><span><b>{interested.length === 1 ? 'Вами заинтересовался 1 человек' : `Вами заинтересовались ${interested.length} ${pluralizeCount(interested.length, 'человек', 'человека', 'человек')}`}</b><small>Посмотреть, кто это <Icon name="arrow" size={14} /></small></span></button>}</div>
-    <div className="filters-row"><label className="filter-control"><Icon name="pin" /><select value={district} onChange={event => setDistrict(event.target.value)}><option value="">Район и метро</option>{[...new Set(people.map(person => person.district))].map(item => <option key={item}>{item}</option>)}</select></label><label className="filter-control lime-filter"><Icon name="wallet" /><select value={maxBudget} onChange={event => setMaxBudget(event.target.value)}><option value="">Бюджет</option><option value="30000">до 30 000 ₽</option><option value="35000">до 35 000 ₽</option><option value="40000">до 40 000 ₽</option></select></label><label className="filter-control"><Icon name="user" /><select><option>Возраст</option><option>18–25 лет</option></select></label><label className="filter-control"><Icon name="calendar" /><select><option>Дата заселения</option><option>В ближайший месяц</option></select></label><label className="filter-control"><Icon name="clock" /><select><option>Срок аренды</option><option>От года</option></select></label><button className={`filter-control filter-button ${showFilters ? 'selected' : ''}`} onClick={() => setShowFilters(!showFilters)}><Icon name="filter" /> Все фильтры</button></div>
-    {showFilters && <div className="advanced-filters"><label>Поиск по имени<input value={query} onChange={event => setQuery(event.target.value)} placeholder="Например, Аня" /></label><label>Отношение к курению<select><option>Не важно</option><option>Не курит</option></select></label><label>Домашние животные<select><option>Не важно</option><option>Есть животные</option></select></label><label>Режим дня<select><option>Любой режим</option><option>Жаворонок</option><option>Сова</option></select></label></div>}
-    <div className="results-line"><div className="active-filters">{maxBudget && <button onClick={() => setMaxBudget('')}>До {Number(maxBudget).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}{district && <button onClick={() => setDistrict('')}>{district} <Icon name="close" size={13} /></button>}{(maxBudget || district || query) && <button className="reset-link" onClick={() => { setMaxBudget(''); setDistrict(''); setQuery('') }}>Сбросить всё</button>}</div><div className="view-mode-toggle"><button className={viewMode === 'list' ? 'selected' : ''} onClick={() => setViewMode('list')}>Список</button><button className={viewMode === 'map' ? 'selected' : ''} onClick={() => setViewMode('map')}>Карта</button></div><div>{filtered.length} анкеты <select className="sort-select" value={sort} onChange={event => setSort(event.target.value)}><option>Совпадению</option><option>Бюджету</option></select></div></div>
-    {viewMode === 'map' ? <MapView people={filtered} homes={filteredHomes} liked={liked} onLike={onLike} onOpenPerson={onOpen} onOpenListing={onOpenListing} /> : filtered.length ? <div className="people-grid">{filtered.map(person => <PersonCard key={person.id} person={person} liked={liked.includes(person.id)} onLike={() => onLike(person.id)} onOpen={() => onOpen(person)} />)}</div> : <EmptyState title="Никого не нашли" text="Попробуй изменить фильтры — так появится больше подходящих анкет." action="Сбросить фильтры" onClick={() => { setMaxBudget(''); setDistrict(''); setQuery('') }} />}
-    <div className="browse-foot"><button className="button button-outline" onClick={() => go('questionnaire')}>Заполнить свою анкету <Icon name="arrow" /></button></div></>
+  const [query, setQuery] = useState('')
+  const [city, setCity] = useState('')
+  const [district, setDistrict] = useState('')
+  const [metro, setMetro] = useState('')
+  const [maxBudget, setMaxBudget] = useState('')
+  const [ageMin, setAgeMin] = useState('')
+  const [ageMax, setAgeMax] = useState('')
+  const [smoking, setSmoking] = useState('')
+  const [pets, setPets] = useState('')
+  const [sleep, setSleep] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const [sort, setSort] = useState('Совпадению')
+  const [viewMode, setViewMode] = useState<'list' | 'map'>(initialView)
+
+  const cities = useMemo(() => [...new Set(people.map(person => person.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')), [people])
+  const districts = useMemo(() => [...new Set(people.filter(person => !city || person.city === city).map(person => person.district).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru')), [people, city])
+  const metroStations = useMemo(() => [...new Set(people.filter(person => (!city || person.city === city) && (!district || person.district === district)).map(person => person.metro).filter(value => value && value !== 'метро не указано'))].sort((a, b) => a.localeCompare(b, 'ru')), [people, city, district])
+
+  const resetFilters = () => {
+    setQuery(''); setCity(''); setDistrict(''); setMetro(''); setMaxBudget('')
+    setAgeMin(''); setAgeMax(''); setSmoking(''); setPets(''); setSleep('')
+  }
+
+  const filtered = useMemo(() => people.filter(person => {
+    const matchesQuery = !query.trim() || `${person.name} ${person.city} ${person.district} ${person.metro}`.toLowerCase().includes(query.trim().toLowerCase())
+    const matchesCity = !city || person.city === city
+    const matchesDistrict = !district || person.district === district
+    const matchesMetro = !metro || person.metro === metro
+    const matchesBudget = !maxBudget || person.budget <= Number(maxBudget)
+    const matchesAgeMin = !ageMin || person.age >= Number(ageMin)
+    const matchesAgeMax = !ageMax || person.age <= Number(ageMax)
+    const matchesSmoking = !smoking || (smoking === 'no' ? person.tags.includes('Не курю') : person.tags.includes('Курю'))
+    const matchesPets = !pets || (pets === 'no' ? person.tags.includes('Без животных') : person.tags.includes('Есть животные'))
+    const matchesSleep = !sleep || person.tags.includes(sleep)
+    return matchesQuery && matchesCity && matchesDistrict && matchesMetro && matchesBudget && matchesAgeMin && matchesAgeMax && matchesSmoking && matchesPets && matchesSleep
+  }).sort((a, b) => sort === 'Бюджету' ? a.budget - b.budget : b.match - a.match), [people, query, city, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep, sort])
+
+  const filteredHomes = useMemo(() => homes.filter(home => {
+    const text = `${home.title} ${home.city} ${home.district} ${home.metro}`.toLowerCase()
+    return (!query.trim() || text.includes(query.trim().toLowerCase())) && (!city || home.city === city) && (!maxBudget || home.price <= Number(maxBudget))
+  }), [homes, query, city, maxBudget])
+
+  const activeCount = [query, city, district, metro, maxBudget, ageMin, ageMax, smoking, pets, sleep].filter(Boolean).length
+
+  return <>
+    <div className="page-heading browse-heading">
+      <div><h1>Найди своего соседа</h1><p>Настрой фильтры и посмотри, кто тоже сейчас ищет жильё.</p></div>
+      {interested.length > 0 && <button className="interest-banner" onClick={() => go('matches')}><div className="avatar-stack">{interested.slice(0, 3).map(person => <img key={person.id} src={photoUrl(person.image, 70)} alt="" />)}</div><span><b>{interested.length === 1 ? 'Вами заинтересовался 1 человек' : `Вами заинтересовались ${interested.length} ${pluralizeCount(interested.length, 'человек', 'человека', 'человек')}`}</b><small>Посмотреть, кто это <Icon name="arrow" size={14} /></small></span></button>}
+    </div>
+    <div className="browse-filters">
+      <label className="filter-control filter-search"><Icon name="search" /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Поиск по имени, городу или метро" /></label>
+      <label className="filter-control"><Icon name="pin" /><select value={city} onChange={event => { setCity(event.target.value); setDistrict(''); setMetro('') }}><option value="">Город</option>{cities.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label className="filter-control lime-filter"><Icon name="wallet" /><input type="number" min={0} value={maxBudget} onChange={event => setMaxBudget(event.target.value)} placeholder="Бюджет до, ₽" /></label>
+      <button className={`filter-control filter-button ${showFilters ? 'selected' : ''}`} onClick={() => setShowFilters(!showFilters)}><Icon name="filter" /> Все фильтры{activeCount > 0 ? ` (${activeCount})` : ''}</button>
+    </div>
+    {showFilters && <div className="advanced-filters browse-advanced">
+      <label>Район<select value={district} onChange={event => setDistrict(event.target.value)}><option value="">Любой район</option>{districts.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label>Метро<select value={metro} onChange={event => setMetro(event.target.value)}><option value="">Любое метро</option>{metroStations.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+      <label>Возраст от<input type="number" min={18} max={99} value={ageMin} onChange={event => setAgeMin(event.target.value)} placeholder="18" /></label>
+      <label>Возраст до<input type="number" min={18} max={99} value={ageMax} onChange={event => setAgeMax(event.target.value)} placeholder="99" /></label>
+      <label>Курение<select value={smoking} onChange={event => setSmoking(event.target.value)}><option value="">Не важно</option><option value="no">Не курит</option><option value="yes">Курит</option></select></label>
+      <label>Животные<select value={pets} onChange={event => setPets(event.target.value)}><option value="">Не важно</option><option value="no">Без животных</option><option value="yes">Есть животные</option></select></label>
+      <label>Режим дня<select value={sleep} onChange={event => setSleep(event.target.value)}><option value="">Любой режим</option><option value="Жаворонок">Жаворонок</option><option value="Сова">Сова</option></select></label>
+    </div>}
+    <div className="results-line">
+      <div className="active-filters">
+        {city && <button onClick={() => { setCity(''); setDistrict(''); setMetro('') }}>{city} <Icon name="close" size={13} /></button>}
+        {district && <button onClick={() => setDistrict('')}>{district} <Icon name="close" size={13} /></button>}
+        {metro && <button onClick={() => setMetro('')}>{metro} <Icon name="close" size={13} /></button>}
+        {maxBudget && <button onClick={() => setMaxBudget('')}>До {Number(maxBudget).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}
+        {(smoking || pets || sleep || ageMin || ageMax || query) && <button className="reset-link" onClick={resetFilters}>Сбросить всё</button>}
+      </div>
+      <div className="view-mode-toggle"><button className={viewMode === 'list' ? 'selected' : ''} onClick={() => setViewMode('list')}>Список</button><button className={viewMode === 'map' ? 'selected' : ''} onClick={() => setViewMode('map')}>Карта</button></div>
+      <div className="results-count">{filtered.length} {pluralizeCount(filtered.length, 'анкета', 'анкеты', 'анкет')} <select className="sort-select" value={sort} onChange={event => setSort(event.target.value)}><option>Совпадению</option><option>Бюджету</option></select></div>
+    </div>
+    {viewMode === 'map' ? <MapView people={filtered} homes={filteredHomes} liked={liked} onLike={onLike} onOpenPerson={onOpen} onOpenListing={onOpenListing} /> : filtered.length ? <div className="people-grid">{filtered.map(person => <PersonCard key={person.id} person={person} liked={liked.includes(person.id)} onLike={() => onLike(person.id)} onOpen={() => onOpen(person)} />)}</div> : <EmptyState title="Никого не нашли" text="Попробуй изменить фильтры — так появится больше подходящих анкет." action="Сбросить фильтры" onClick={resetFilters} />}
+    <div className="browse-foot"><button className="button button-outline" onClick={() => go('questionnaire')}>Заполнить свою анкету <Icon name="arrow" /></button></div>
+  </>
 }
 
-function PersonCard({ person, liked, onLike, onOpen }: { person: Person; liked: boolean; onLike: () => void; onOpen: () => void }) { return <article className="person-card"><div className="person-photo"><img src={photoUrl(person.image)} alt={person.name} /><span className="status-pill">Ищет соседа</span><button aria-label="Мне подходит" className={`heart-button ${liked ? 'is-liked' : ''}`} onClick={onLike}><Icon name="heart" /></button></div><div className="person-card-body"><h3>{person.name}, {person.age}</h3><b className="person-budget">до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></b><p><Icon name="pin" size={16} /> {person.district} · <MetroDots city={person.city} station={person.metro} /> {person.metro} · {person.minutes} минут</p><p><Icon name="calendar" size={16} /> Заселение с {person.date}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><div className="card-actions"><button className="button button-outline" onClick={onOpen}>Подробнее</button><button className={`button button-lime ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? <><Icon name="check" /> Вы отметили анкету</> : <>Мне подходит <Icon name="heart" /></>}</button></div></div></article> }
+function PersonCard({ person, liked, onLike, onOpen }: { person: Person; liked: boolean; onLike: () => void; onOpen: () => void }) {
+  return <article className="person-card">
+    <div className="person-photo">
+      <img src={photoUrl(person.image)} alt={person.name} />
+      <span className="status-pill">Ищет соседа</span>
+      <button aria-label="Мне подходит" className={`heart-button ${liked ? 'is-liked' : ''}`} onClick={onLike}><Icon name="heart" /></button>
+    </div>
+    <div className="person-card-body">
+      <h3>{person.name}, {person.age}</h3>
+      <b className="person-budget">до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></b>
+      <p className="card-city"><Icon name="pin" size={16} /> {person.city}{person.district ? `, ${person.district}` : ''}</p>
+      <p><MetroDots city={person.city} station={person.metro} /> {person.metro}</p>
+      <div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
+      <div className="card-actions">
+        <button className="button button-outline" onClick={onOpen}>Подробнее</button>
+        <button className={`button button-lime ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? <><Icon name="check" /> Вы отметили анкету</> : <>Мне подходит <Icon name="heart" /></>}</button>
+      </div>
+    </div>
+  </article>
+}
 
 function PersonPage({ person, liked, onLike, go }: { person: Person; liked: boolean; onLike: () => void; go: (to: string) => void }) {
-  return <><button className="back-link" onClick={() => go('browse')}><Icon name="back" size={18} /> Назад к поиску</button><div className="person-detail-top"><div className="gallery"><div className="gallery-main"><img src={photoUrl(person.image, 950)} alt={person.name} /></div></div><section className="detail-summary"><span className="status-pill">Ищет соседа</span><h1>{person.name}, {person.age}</h1><p><Icon name="pin" /> {person.city}</p><h2>до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></h2><p><Icon name="pin" /> {person.district} · <MetroDots city={person.city} station={person.metro} /> {person.metro}{person.minutes > 0 ? ` · ${person.minutes} мин.` : ''}</p><p><Icon name="calendar" /> {person.date !== 'не указана' ? `Хочет заселиться с ${person.date}` : 'Дата заселения не указана'}</p><div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div><button className={`button button-lime full-button ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name={liked ? 'check' : 'heart'} /></button></section></div><div className="detail-columns"><div><section className="content-card"><h2>О себе</h2><p>{person.about}</p></section><section className="content-card"><h2>Что ищу</h2><InfoRow icon="wallet" label="Бюджет" value={`до ${person.budget.toLocaleString('ru-RU')} ₽ / мес.`} /><InfoRow icon="pin" label="Район" value={person.district} /><InfoRow icon="calendar" label="Дата заселения" value={person.date !== 'не указана' ? `с ${person.date}` : 'не указана'} /><InfoRow icon="clock" label="Срок аренды" value="не указан" /></section></div><div><section className="content-card"><h2>Как я живу</h2><div className="habit-grid">{person.habits && person.habits.length > 0 ? person.habits.map(habit => <div className="habit-card" key={habit.label}><Icon name={habit.icon} /><small>{habit.label}</small><b>{habit.value}</b></div>) : <p className="muted">Пользователь пока не заполнил этот раздел.</p>}</div></section><section className="content-card"><h2>Интересы</h2><div className="tag-row">{['Кино', 'Музыка', 'Путешествия', 'Кофе', 'Готовка', 'Фотография'].map(item => <span className="tag lime-tag" key={item}>{item}</span>)}</div></section></div></div><section className="match-cta"><div><h2>Кажется, вам по пути?</h2><p>Если {person.name} тоже отметит вашу анкету, у вас появится общий чат.</p></div><button className="button button-lime" onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name="heart" /></button></section></>
+  return <>
+    <button className="back-link" onClick={() => go('browse')}><Icon name="back" size={18} /> Назад к поиску</button>
+    <div className="person-detail-top">
+      <div className="gallery"><div className="gallery-main"><img src={photoUrl(person.image, 950)} alt={person.name} /></div></div>
+      <section className="detail-summary">
+        <span className="status-pill">Ищет соседа</span>
+        <h1>{person.name}, {person.age}</h1>
+        <p><Icon name="pin" /> {person.city}{person.district ? `, ${person.district}` : ''}</p>
+        <h2>до {person.budget.toLocaleString('ru-RU')} ₽ <small>/ мес.</small></h2>
+        <p><MetroDots city={person.city} station={person.metro} /> {person.metro}</p>
+        <div className="tag-row">{person.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
+        <button className={`button button-lime full-button ${liked ? 'liked-state' : ''}`} onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name={liked ? 'check' : 'heart'} /></button>
+      </section>
+    </div>
+    <div className="detail-columns">
+      <div>
+        <section className="content-card"><h2>О себе</h2><p>{person.about}</p></section>
+        <section className="content-card">
+          <h2>Что ищу</h2>
+          <InfoRow icon="wallet" label="Бюджет" value={`до ${person.budget.toLocaleString('ru-RU')} ₽ / мес.`} />
+          <InfoRow icon="pin" label="Город" value={person.city} />
+          {person.district && <InfoRow icon="pin" label="Район" value={person.district} />}
+          <InfoRow icon="pin" label="Метро" value={person.metro} />
+        </section>
+      </div>
+      <div>
+        <section className="content-card"><h2>Как я живу</h2><div className="habit-grid">{person.habits && person.habits.length > 0 ? person.habits.map(habit => <div className="habit-card" key={habit.label}><Icon name={habit.icon} /><small>{habit.label}</small><b>{habit.value}</b></div>) : <p className="muted">Пользователь пока не заполнил этот раздел.</p>}</div></section>
+      </div>
+    </div>
+    <section className="match-cta">
+      <div><h2>Кажется, вам по пути?</h2><p>Если {person.name} тоже отметит вашу анкету, у вас появится общий чат.</p></div>
+      <button className="button button-lime" onClick={onLike}>{liked ? 'Вы отметили анкету' : 'Мне подходит'} <Icon name="heart" /></button>
+    </section>
+  </>
 }
+
 function InfoRow({ icon, label, value }: { icon: string; label: string; value: string }) { return <div className="info-row"><Icon name={icon} /><span>{label}</span><b>{value}</b></div> }
 
 const INTEREST_TO_HOBBY: Record<string, string> = {
@@ -556,13 +682,10 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
   const [city, setCity] = useState(profile?.city ?? '')
   const [district, setDistrict] = useState(profile?.district ?? '')
   const [metro, setMetro] = useState(profile?.metro_station ?? '')
-  const [minutes, setMinutes] = useState(profile?.minutes_to_metro != null ? String(profile.minutes_to_metro) : '')
   const [about, setAbout] = useState(profile?.bio ?? '')
   const [interests, setInterests] = useState<string[]>(() => interestsFromProfile(profile))
   const [habits, setHabits] = useState<Record<string, string>>(() => habitsFromProfile(profile))
   const [budgetMax, setBudgetMax] = useState(profile?.preferences ? String(profile.preferences.budget_max) : '')
-  const [ageMin, setAgeMin] = useState(String(profile?.preferences?.age_min ?? 18))
-  const [ageMax, setAgeMax] = useState(String(profile?.preferences?.age_max ?? 99))
   const [busy, setBusy] = useState(false)
   const [photoUrl, setPhotoUrl] = useState(profile?.photo_url ?? '')
   const [uploading, setUploading] = useState(false)
@@ -579,7 +702,7 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
   }
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const validationError = !firstName.trim() ? 'Укажите имя' : !age || Number(age) < 18 || Number(age) > 99 ? 'Укажите возраст от 18 до 99 лет' : !city ? 'Выберите город' : !district.trim() ? 'Укажите район' : Number(ageMin) > Number(ageMax) ? 'Минимальный возраст соседа не может быть больше максимального' : budgetMax && Number(budgetMax) < 0 ? 'Бюджет не может быть отрицательным' : ''
+    const validationError = !firstName.trim() ? 'Укажите имя' : !age || Number(age) < 18 || Number(age) > 99 ? 'Укажите возраст от 18 до 99 лет' : !city ? 'Выберите город' : budgetMax && Number(budgetMax) < 0 ? 'Бюджет не может быть отрицательным' : ''
     if (validationError) { notify(validationError); return }
     setBusy(true)
     try {
@@ -591,7 +714,7 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
         city,
         district: district.trim(),
         metro_station: metroValue,
-        minutes_to_metro: metroValue && minutes ? Number(minutes) : null,
+        minutes_to_metro: null,
         bio: about.trim() || null,
         photo_url: photoUrl || null,
         hobbies: hobbiesFromInterests(interests),
@@ -600,8 +723,8 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
       if (profile) await api.profiles.update(payload)
       else await api.profiles.create(payload)
       const preferences: Preferences = {
-        age_min: Number(ageMin) || 18,
-        age_max: Number(ageMax) || 99,
+        age_min: 18,
+        age_max: 99,
         gender_preference: 'any',
         budget_max: Number(budgetMax) || 0,
         city_preference: city,
@@ -619,7 +742,26 @@ function Questionnaire({ profile, go, notify, onSaved }: { profile: Profile | nu
     } catch (error) { notify(errorText(error)) }
     finally { setBusy(false) }
   }
-  return <form className="questionnaire" onSubmit={submit} noValidate><div className="page-heading"><div><h1>Расскажи о себе</h1><p>Чем подробнее анкета, тем проще найти человека с похожими условиями и образом жизни.</p></div></div><section className="form-section"><h2>Основная информация</h2><div className="main-info-form"><div className="photo-upload"><img src={photoUrl ? mediaUrl(photoUrl) : PROFILE_PLACEHOLDER} alt="Ваше фото" /><label className="photo-upload-button" aria-label="Загрузить фото"><Icon name={uploading ? 'scan' : 'plus'} size={18} /><input type="file" accept="image/*" onChange={onPhotoChange} hidden /></label></div><label>Имя<input required value={firstName} onChange={event => setFirstName(event.target.value)} /></label><label>Возраст<select required value={age} onChange={event => setAge(event.target.value)}><option value="">Выберите</option>{Array.from({ length: 82 }, (_, i) => <option key={i + 18} value={i + 18}>{i + 18}</option>)}</select></label><label>Пол<select value={gender} onChange={event => setGender(event.target.value as 'male' | 'female')}><option value="female">Женский</option><option value="male">Мужской</option></select></label><label>Город<SearchableSelect value={city} options={CITIES} onChange={value => { setCity(value); setMetro('') }} placeholder="Начните вводить город" ariaLabel="Город" /></label><label>Район<input value={district} onChange={event => setDistrict(event.target.value)} placeholder="Например, Центральный" /></label><label>Метро{metroOptions.length > 0 ? <SearchableSelect value={metro} options={metroOptions} onChange={setMetro} placeholder="Начните вводить станцию" ariaLabel="Станция метро" renderOption={option => <span className="metro-option"><MetroDots city={city} station={option} />{option}</span>} /> : <input value="" readOnly disabled placeholder={city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label><label>Минут до метро<input type="number" min={0} max={120} value={minutes} disabled={metroOptions.length === 0} onChange={event => setMinutes(event.target.value)} placeholder="Например, 7" /></label><label className="about-field">О себе<textarea value={about} maxLength={500} onChange={event => setAbout(event.target.value)} /><small>{about.length}/500</small></label></div></section><section className="form-section"><h2>Что ты ищешь</h2><div className="form-grid"><label>Бюджет до, ₽<input type="number" min={0} value={budgetMax} onChange={event => setBudgetMax(event.target.value)} /></label><label>Возраст соседа от<input type="number" min={18} max={99} value={ageMin} onChange={event => setAgeMin(event.target.value)} /></label><label>Возраст соседа до<input type="number" min={18} max={99} value={ageMax} onChange={event => setAgeMax(event.target.value)} /></label></div></section><section className="form-section"><h2>Как ты живёшь</h2><div className="habits-form-grid">{HABIT_FIELDS.map(field => <fieldset key={field.key}><legend>{field.title}</legend><div>{field.options.map(option => <button type="button" key={option} className={habits[field.key] === option ? 'choice active' : 'choice'} onClick={() => setHabit(field.key, option)}>{option}</button>)}</div></fieldset>)}</div></section><section className="form-section"><h2>Интересы</h2><p className="muted">Выбери, что тебе близко. Это поможет найти людей с общими увлечениями.</p><div className="interest-options">{INTEREST_OPTIONS.map(item => <button type="button" key={item} className={interests.includes(item) ? 'choice active' : 'choice'} onClick={() => toggle(interests, setInterests, item)}>{item}</button>)}</div></section><section className="form-section"><h2>Кого ты ищешь</h2><p className="muted">Укажи возраст соседа и бюджет — эти параметры участвуют в расчёте совместимости.</p></section><div className="form-actions"><button type="button" className="button button-outline" onClick={() => go('profile')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить анкету'}</button></div></form>
+  return <form className="questionnaire" onSubmit={submit} noValidate>
+    <div className="page-heading"><div><h1>Расскажи о себе</h1><p>Чем подробнее анкета, тем проще найти человека с похожими условиями и образом жизни.</p></div></div>
+    <section className="form-section">
+      <h2>Основная информация</h2>
+      <div className="main-info-form">
+        <div className="photo-upload"><img src={photoUrl ? mediaUrl(photoUrl) : PROFILE_PLACEHOLDER} alt="Ваше фото" /><label className="photo-upload-button" aria-label="Загрузить фото"><Icon name={uploading ? 'scan' : 'plus'} size={18} /><input type="file" accept="image/*" onChange={onPhotoChange} hidden /></label></div>
+        <label>Имя<input required value={firstName} onChange={event => setFirstName(event.target.value)} /></label>
+        <label>Возраст<select required value={age} onChange={event => setAge(event.target.value)}><option value="">Выберите</option>{Array.from({ length: 82 }, (_, i) => <option key={i + 18} value={i + 18}>{i + 18}</option>)}</select></label>
+        <label>Пол<select value={gender} onChange={event => setGender(event.target.value as 'male' | 'female')}><option value="female">Женский</option><option value="male">Мужской</option></select></label>
+        <label>Город<SearchableSelect value={city} options={CITIES} onChange={value => { setCity(value); setMetro('') }} placeholder="Начните вводить город" ariaLabel="Город" /></label>
+        <label>Район<input value={district} onChange={event => setDistrict(event.target.value)} placeholder="Можно не указывать" /></label>
+        <label>Метро{metroOptions.length > 0 ? <SearchableSelect value={metro} options={metroOptions} onChange={setMetro} placeholder="Начните вводить станцию" ariaLabel="Станция метро" renderOption={option => <span className="metro-option"><MetroDots city={city} station={option} />{option}</span>} /> : <input value="" readOnly disabled placeholder={city ? 'В этом городе нет метро' : 'Сначала выберите город'} />}</label>
+        <label>Бюджет на аренду, ₽<input type="number" min={0} value={budgetMax} onChange={event => setBudgetMax(event.target.value)} placeholder="Например, 35000" /></label>
+        <label className="about-field">О себе<textarea value={about} maxLength={500} onChange={event => setAbout(event.target.value)} /><small>{about.length}/500</small></label>
+      </div>
+    </section>
+    <section className="form-section"><h2>Как ты живёшь</h2><div className="habits-form-grid">{HABIT_FIELDS.map(field => <fieldset key={field.key}><legend>{field.title}</legend><div>{field.options.map(option => <button type="button" key={option} className={habits[field.key] === option ? 'choice active' : 'choice'} onClick={() => setHabit(field.key, option)}>{option}</button>)}</div></fieldset>)}</div></section>
+    <section className="form-section"><h2>Интересы</h2><p className="muted">Выбери, что тебе близко. Это поможет найти людей с общими увлечениями.</p><div className="interest-options">{INTEREST_OPTIONS.map(item => <button type="button" key={item} className={interests.includes(item) ? 'choice active' : 'choice'} onClick={() => toggle(interests, setInterests, item)}>{item}</button>)}</div></section>
+    <div className="form-actions"><button type="button" className="button button-outline" onClick={() => go('profile')}>Отмена</button><button type="submit" className="button button-lime" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить анкету'}</button></div>
+  </form>
 }
 
 function Messages({ chats, userId, focusChatId, go, notify, onRead, onReview }: { chats: ChatItem[]; userId: string; focusChatId: string | null; go: (to: string) => void; notify: (text: string) => void; onRead: (chatId: string) => void; onReview: (person: Person) => void }) {
@@ -710,16 +852,17 @@ function ListingCard({ home, isFavorite, onFavorite, onApply, onOpen, showApply 
   return <article className={`listing-card${home.hidden ? ' is-hidden' : ''}`}>
     <div className="listing-image">
       <img src={photoUrl(home.image, 750)} alt={home.title} className={onOpen ? 'clickable' : ''} onClick={onOpen} />
-      <span className="status-pill">{home.hidden ? 'Скрыто' : home.free ? (home.moveInDate !== 'не указана' ? `Свободна с ${home.moveInDate}` : 'Свободна') : 'Ищет комнату'}</span>
+      <span className="status-pill">{home.hidden ? 'Скрыто' : home.moveInDate !== 'не указана' ? `Свободна с ${home.moveInDate}` : 'Свободна'}</span>
       {home.photos.length > 1 && <span className="photo-count"><Icon name="image" size={14} /> {home.photos.length}</span>}
       {showFavorite && <button className={`heart-button ${isFavorite ? 'is-liked' : ''}`} aria-label={isFavorite ? 'Удалить объявление из избранного' : 'Сохранить объявление в избранное'} onClick={onFavorite}><Icon name="heart" /></button>}
     </div>
     <div className="listing-info">
       <h3><button type="button" className="card-title-button" onClick={onOpen} disabled={!onOpen}>{home.title}</button></h3>
       <b className="listing-price">{home.price.toLocaleString('ru-RU')} ₽ <small>/ месяц</small></b>
-      <p><Icon name="pin" size={16} /> {home.district ? `${home.district} · ` : ''}<MetroDots city={home.city} station={home.metro} /> {home.metro}{home.minutes != null ? ` · ${home.minutes} мин.` : ''}</p>
+      <p className="card-city"><Icon name="pin" size={16} /> {home.city}{home.district ? `, ${home.district}` : ''}</p>
+      <p><MetroDots city={home.city} station={home.metro} /> {home.metro}{home.minutes != null ? ` · ${home.minutes} мин.` : ''}</p>
       <p><Icon name="home" size={16} /> {roomsSummary(home)} · {home.area} м²</p>
-      <p className="listing-type-line">{rentalTypeLabel(home)} · {home.kind}</p>
+      <p className="listing-type-line">{rentalTypeLabel(home)}</p>
       {showMeta && <p className="listing-meta"><Icon name="calendar" size={15} /> Опубликовано {formatPublishedDate(home.createdAt)} · Откликов: {home.applicationsCount}</p>}
       <div className="tag-row">{home.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>
       {actions && <div className="listing-actions">{actions}</div>}
@@ -729,13 +872,63 @@ function ListingCard({ home, isFavorite, onFavorite, onApply, onOpen, showApply 
 }
 
 function Listings({ homes, favoriteIds, onFavorite, onOpen, go, notify, onApplied }: { homes: Listing[]; favoriteIds: Set<string>; onFavorite: (home: Listing) => void; onOpen: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void }) {
-  const [filter, setFilter] = useState('Все объявления'); const [query, setQuery] = useState(''); const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filter, setFilter] = useState<'all' | 'room' | 'apartment'>('all')
+  const [query, setQuery] = useState('')
+  const [draftMaxPrice, setDraftMaxPrice] = useState('')
+  const [draftPets, setDraftPets] = useState<'all' | 'yes' | 'no'>('all')
+  const [maxPrice, setMaxPrice] = useState('')
+  const [petsFilter, setPetsFilter] = useState<'all' | 'yes' | 'no'>('all')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterOptions: { value: 'all' | 'room' | 'apartment'; label: string }[] = [
+    { value: 'all', label: 'Все объявления' },
+    { value: 'room', label: 'Ищу комнату' },
+    { value: 'apartment', label: 'Ищу квартиру' },
+  ]
   const applyTo = async (home: Listing) => {
     try { await api.announcements.apply(home.id, DEFAULT_APPLICATION_MESSAGE); notify('Заявка отправлена. Чат с владельцем создан.'); onApplied() }
     catch (error) { notify(errorText(error)) }
   }
-  const filteredHomes = homes.filter(home => (filter === 'Все объявления' || home.kind === filter) && `${home.title} ${home.metro} ${home.district}`.toLowerCase().includes(query.toLowerCase()))
-  return <><div className="page-heading"><div><span className="eyebrow">Жильё от участников сообщества</span><h1>Объявления о жилье</h1><p>Найди комнату или соседа для своей квартиры.</p></div><button className="button button-lime" onClick={() => go('publish')}><Icon name="plus" /> Разместить объявление</button></div><div className="listing-toolbar"><div className="segmented">{['Все объявления', 'Ищу соседа', 'Ищу комнату'].map(item => <button className={filter === item ? 'selected' : ''} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div><label className="listing-search"><Icon name="search" size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Район, метро или адрес" /></label><button className={`button button-outline ${filtersOpen ? 'selected' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" /> Фильтры</button></div>{filtersOpen && <div className="advanced-filters"><label>Максимальная стоимость<input type="number" placeholder="40 000 ₽" /></label><label>Срок аренды<select><option>Любой срок</option><option>От года</option></select></label><label>Животные<select><option>Не важно</option><option>Можно с животными</option></select></label></div>}{filteredHomes.length === 0 ? <EmptyState title="Объявлений нет" text="По этому запросу пока ничего не найдено." action="Сбросить поиск" onClick={() => { setFilter('Все объявления'); setQuery('') }} /> : <div className="listing-grid">{filteredHomes.map(home => <ListingCard key={home.id} home={home} isFavorite={favoriteIds.has(home.id)} onFavorite={() => onFavorite(home)} onOpen={() => onOpen(home)} onApply={() => void applyTo(home)} />)}</div>}</>
+  const applyAdvancedFilters = () => {
+    setMaxPrice(draftMaxPrice)
+    setPetsFilter(draftPets)
+    setFiltersOpen(false)
+  }
+  const resetListingsFilters = () => {
+    setFilter('all'); setQuery(''); setDraftMaxPrice(''); setDraftPets('all'); setMaxPrice(''); setPetsFilter('all')
+  }
+  const filteredHomes = homes.filter(home => {
+    const matchesType = filter === 'all' || home.rentalType === filter
+    const text = `${home.title} ${home.city} ${home.district} ${home.metro}`.toLowerCase()
+    const matchesQuery = !query.trim() || text.includes(query.trim().toLowerCase())
+    const matchesPrice = !maxPrice || home.price <= Number(maxPrice)
+    const matchesPets = petsFilter === 'all' || (petsFilter === 'yes' ? home.petsAllowed === true : home.petsAllowed !== true)
+    return matchesType && matchesQuery && matchesPrice && matchesPets
+  })
+  const hasActiveFilters = filter !== 'all' || query.trim() !== '' || maxPrice !== '' || petsFilter !== 'all'
+  return <>
+    <div className="page-heading">
+      <div><span className="eyebrow">Жильё от участников сообщества</span><h1>Объявления о жилье</h1><p>Найди комнату или квартиру для аренды.</p></div>
+      <button className="button button-lime" onClick={() => go('publish')}><Icon name="plus" /> Разместить объявление</button>
+    </div>
+    <div className="listing-toolbar">
+      <div className="segmented">{filterOptions.map(item => <button className={filter === item.value ? 'selected' : ''} key={item.value} onClick={() => setFilter(item.value)}>{item.label}</button>)}</div>
+      <label className="listing-search"><Icon name="search" size={18} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Город, район или метро" /></label>
+      <button className={`button button-outline ${filtersOpen ? 'selected' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" /> Фильтры</button>
+    </div>
+    {filtersOpen && <div className="advanced-filters listing-advanced-filters">
+      <label>Максимальная стоимость<input type="number" min={0} value={draftMaxPrice} onChange={event => setDraftMaxPrice(event.target.value)} placeholder="Например, 40000" /></label>
+      <label>Животные<select value={draftPets} onChange={event => setDraftPets(event.target.value as 'all' | 'yes' | 'no')}><option value="all">Не важно</option><option value="yes">Можно с животными</option><option value="no">Без животных</option></select></label>
+    </div>}
+    <div className="results-line">
+      <div className="active-filters">
+        {maxPrice && <button onClick={() => { setMaxPrice(''); setDraftMaxPrice('') }}>До {Number(maxPrice).toLocaleString('ru-RU')} ₽ <Icon name="close" size={13} /></button>}
+        {petsFilter !== 'all' && <button onClick={() => { setPetsFilter('all'); setDraftPets('all') }}>{petsFilter === 'yes' ? 'Можно с животными' : 'Без животных'} <Icon name="close" size={13} /></button>}
+        {hasActiveFilters && <button className="reset-link" onClick={resetListingsFilters}>Сбросить всё</button>}
+      </div>
+      <div className="results-count">{filteredHomes.length} {pluralizeCount(filteredHomes.length, 'объявление', 'объявления', 'объявлений')} <button className="button button-lime small apply-filters-button" onClick={applyAdvancedFilters}>Применить</button></div>
+    </div>
+    {filteredHomes.length === 0 ? <EmptyState title="Объявлений нет" text="По этому запросу пока ничего не найдено." action="Сбросить поиск" onClick={resetListingsFilters} /> : <div className="listing-grid">{filteredHomes.map(home => <ListingCard key={home.id} home={home} isFavorite={favoriteIds.has(home.id)} onFavorite={() => onFavorite(home)} onOpen={() => onOpen(home)} onApply={() => void applyTo(home)} />)}</div>}
+  </>
 }
 
 function ListingPage({ listingId, userId, favorite, onFavorite, go, notify, onApplied }: { listingId: string | null; userId: string; favorite: boolean; onFavorite: (home: Listing) => void; go: (to: string) => void; notify: (text: string) => void; onApplied: () => void | Promise<void> }) {
@@ -766,7 +959,7 @@ function ListingPage({ listingId, userId, favorite, onFavorite, go, notify, onAp
       <ListingGallery photos={home.photos} title={home.title} />
       <section className="listing-detail-info content-card">
         <div className="listing-detail-badges">
-          <span className="status-pill">{home.hidden ? 'Скрыто' : home.free ? 'Ищу соседа' : 'Ищу комнату'}</span>
+          <span className="status-pill">{home.hidden ? 'Скрыто' : home.moveInDate !== 'не указана' ? `Свободна с ${home.moveInDate}` : 'Свободна'}</span>
           <span className="rental-pill">{rentalTypeLabel(home)}</span>
         </div>
         <h1>{home.title}</h1>
@@ -852,6 +1045,8 @@ function Publish({ editingId, go, notify, onPublished }: { editingId: string | n
     description: '',
   })
   const [photos, setPhotos] = useState<string[]>([])
+  const [petsAllowed, setPetsAllowed] = useState(false)
+  const [baseRules, setBaseRules] = useState<Listing['rules']>(null)
   const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(Boolean(editingId))
@@ -884,6 +1079,8 @@ function Publish({ editingId, go, notify, onPublished }: { editingId: string | n
           description: listing.description,
         })
         setPhotos(listing.photos.filter(url => url !== LISTING_PLACEHOLDER))
+        setPetsAllowed(listing.petsAllowed === true)
+        setBaseRules(listing.rules)
       })
       .catch(error => { if (!cancelled) notify(errorText(error)) })
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -936,6 +1133,13 @@ function Publish({ editingId, go, notify, onPublished }: { editingId: string | n
           ...(form.minutes_to_metro.trim() ? { minutes_to_metro: Number(form.minutes_to_metro) } : {}),
         },
         photos: photos.map((url, index) => ({ url, is_main: index === 0, position: index })),
+        rules: {
+          smoking_allowed: baseRules?.smoking_allowed ?? false,
+          pets_allowed: petsAllowed,
+          guests_allowed: baseRules?.guests_allowed ?? true,
+          sleep_mode: baseRules?.sleep_mode ?? 'any',
+          noise_level: baseRules?.noise_level ?? 'any',
+        },
       }
       if (editingId) {
         await api.announcements.update(editingId, payload)
@@ -981,7 +1185,11 @@ function Publish({ editingId, go, notify, onPublished }: { editingId: string | n
           <label>Дата заселения<input required type="date" value={form.move_in_date} onChange={event => update('move_in_date', event.target.value)} /></label>
           <label>{roomsLabel}<select required value={form.total_rooms} onChange={event => update('total_rooms', event.target.value)}><option value="">Выберите</option><option value="0">Студия</option>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {pluralizeCount(index + 1, isApartment ? 'комната' : 'свободная комната', isApartment ? 'комнаты' : 'свободные комнаты', isApartment ? 'комнат' : 'свободных комнат')}</option>)}</select><small className="field-hint">{roomsHint}</small></label>
           <label>Площадь квартиры, м²<input required type="number" min={1} value={form.area} onChange={event => update('area', event.target.value)} placeholder="54" /></label>
-          <label className="wide-field">Описание<textarea value={form.description} onChange={event => update('description', event.target.value)} placeholder="Расскажи о квартире, соседях и условиях проживания." /></label>
+          <div className="wide-field pets-toggle-field">
+            <div><b>Можно с животными</b><small className="field-hint">Разрешить проживание с питомцами.</small></div>
+            <button type="button" role="switch" aria-checked={petsAllowed} aria-label="Можно с животными" className={`switch-toggle ${petsAllowed ? 'active' : ''}`} onClick={() => setPetsAllowed(value => !value)}><span /></button>
+          </div>
+          <label className="wide-field">Описание<textarea value={form.description} onChange={(event) => update('description', event.target.value)} placeholder="Расскажи о квартире, соседях и условиях проживания." /></label>
         </div>
       </section>
       <section className="form-section">

@@ -2,7 +2,7 @@
 // используют экраны приложения. Позволяет переиспользовать существующую разметку.
 
 import { mediaUrl } from './api'
-import type { Announcement, Candidate, Chat, NotificationItem, Profile } from './types'
+import type { Announcement, AnnouncementRules, Candidate, Chat, NotificationItem, Profile } from './types'
 
 export interface PersonHabit {
   icon: string
@@ -231,11 +231,11 @@ export interface Listing {
   rooms: number
   image: string
   photos: string[]
-  kind: string
   tags: string[]
-  free: boolean
   hidden: boolean
   rentalType: 'room' | 'apartment'
+  petsAllowed: boolean | null
+  rules: AnnouncementRules | null
   moveInDate: string
   moveInDateIso: string
   description: string
@@ -287,11 +287,11 @@ export function toListing(announcement: Announcement): Listing {
     rooms: announcement.total_rooms,
     image: mainPhoto ? mediaUrl(mainPhoto.url) : LISTING_PLACEHOLDER,
     photos: photoUrls.length > 0 ? photoUrls : [LISTING_PLACEHOLDER],
-    kind: announcement.free ? 'Ищу соседа' : 'Ищу комнату',
     tags,
-    free: announcement.free,
     hidden: announcement.hidden,
     rentalType: announcement.rental_type,
+    petsAllowed: announcement.rules?.pets_allowed ?? null,
+    rules: announcement.rules,
     moveInDate: formatDate(announcement.move_in_date),
     moveInDateIso: announcement.move_in_date,
     description: announcement.description ?? '',

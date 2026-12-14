@@ -771,3 +771,47 @@
   .results-line { flex-wrap: wrap; }
   .map-canvas { height: 430px; min-height: 320px; }
 }
+
+/* ── Главная: крупная аватарка и выход ──────────────────────────────────── */
+.lp-account-wrap, .landing-account { display: inline-flex; align-items: center; gap: 8px; }
+.account-chip img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .12); }
+.lp-login.account-chip { max-width: 260px; padding: 5px 14px 5px 5px; gap: 10px; font-size: 14px; }
+.landing-account .account-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 11px 4px 4px; }
+.landing-account .account-chip img { width: 34px; height: 34px; }
+.logout-icon-button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(20, 21, 15, .12); border-radius: 50%; background: #fff; color: #4b4d43; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .08); }
+.logout-icon-button:hover { background: #fff1f1; color: #b42323; border-color: #f0c6c6; }
+.landing-account .logout-icon-button { width: 36px; height: 36px; }
+
+/* ── Город в карточках ──────────────────────────────────────────────────── */
+.card-city { color: #2c2e26 !important; font-weight: 700; font-size: 13px !important; }
+
+/* ── Фильтры поиска соседей ─────────────────────────────────────────────── */
+.browse-filters { display: grid; grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(170px, .8fr)) auto; gap: 12px; align-items: center; margin: 18px 0 12px; }
+.browse-filters .filter-control input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: inherit; }
+.filter-search input::placeholder { color: #8a8c80; }
+.browse-advanced { margin-bottom: 12px; }
+.results-count { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.view-mode-toggle { padding: 4px; border-radius: 13px; }
+.view-mode-toggle button { padding: 11px 22px; border-radius: 10px; font-size: 14px; }
+.listing-advanced-filters { margin-bottom: 12px; }
+.apply-filters-button { min-height: 36px; padding: 8px 16px; }
+
+/* ── Переключатель животных в объявлении ───────────────────────────────── */
+.pets-toggle-field { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 15px; border: 1px solid #e3e5d8; border-radius: 12px; background: #fafbf4; }
+.pets-toggle-field > div { display: grid; gap: 3px; }
+.pets-toggle-field b { font-size: 13px; }
+.switch-toggle { position: relative; flex: 0 0 auto; width: 46px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: #d7dbc6; cursor: pointer; transition: background .18s ease; }
+.switch-toggle span { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .18); transition: transform .18s ease; }
+.switch-toggle.active { background: #9bbf26; }
+.switch-toggle.active span { transform: translateX(20px); }
+
+@media (max-width: 900px) {
+  .browse-filters { grid-template-columns: 1fr 1fr; }
+  .browse-filters .filter-search { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .browse-filters { grid-template-columns: 1fr; }
+  .view-mode-toggle button { padding: 10px 18px; font-size: 13px; }
+  .lp-login.account-chip { max-width: 190px; font-size: 12px; }
+  .account-chip img { width: 36px; height: 36px; }
+}
