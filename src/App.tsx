@@ -198,7 +198,7 @@ function App() {
 
 function Brand({ go, light = false }: { go: (to: string) => void; light?: boolean }) { return <button className={`brand ${light ? 'brand-light' : ''}`} onClick={() => go('')}>КакДостатьСоседа</button> }
 function AppHeader({ go, route, signedIn, name, avatar, unread, onLogout }: { go: (to: string) => void; route: Route; signedIn: boolean; name: string; avatar: string; unread: number; onLogout: () => void }) {
-  return <header className="app-header"><Brand go={go} /><nav className="main-nav">{[{ label: 'Найти соседа', to: 'browse' }, { label: 'НеАвито', to: 'listings' }, { label: 'Сообщения', to: 'messages' }].map(item => <button key={item.to} className={route === item.to ? 'nav-link active' : 'nav-link'} onClick={() => go(item.to)}>{item.label}</button>)}</nav><div className="header-actions"><button className="icon-button bell-button" aria-label="Уведомления" onClick={() => go('notifications')}><Icon name="bell" />{unread > 0 && <i />}</button><button className="account-button" onClick={() => go('profile')}><img src={avatar} alt="" /><span>{signedIn ? (name || 'Профиль') : 'Войти'}</span></button>{signedIn && <button className="text-button" onClick={onLogout}>Выйти</button>}</div></header>
+  return <header className="app-header"><Brand go={go} /><nav className="main-nav">{[{ label: 'Найти соседа', to: 'browse' }, { label: 'Объявления', to: 'listings' }, { label: 'Сообщения', to: 'messages' }].map(item => <button key={item.to} className={route === item.to ? 'nav-link active' : 'nav-link'} onClick={() => go(item.to)}>{item.label}</button>)}</nav><div className="header-actions"><button className="icon-button bell-button" aria-label="Уведомления" onClick={() => go('notifications')}><Icon name="bell" />{unread > 0 && <i />}</button><button className="account-button" onClick={() => go('profile')}><img src={avatar} alt="" /><span>{signedIn ? (name || 'Профиль') : 'Войти'}</span></button>{signedIn && <button className="text-button" onClick={onLogout}>Выйти</button>}</div></header>
 }
 
 function useReferenceLayout() {
@@ -339,7 +339,7 @@ function LandingDesktop({ go, onInfo, signedIn, name, avatar, onLogout }: { go: 
           <h1>Найди соседа,<br />с которым<br /><mark>комфортно жить.</mark></h1>
           <p>Подбирай людей по бюджету, району, привычкам<br />и образу жизни — а потом ищите жильё вместе.</p>
           <div className="lp-actions">
-            <button className="lp-btn lp-btn-lime" type="button" onClick={() => go('browse')}>Найти соседа. <Icon name="arrow" /></button>
+            <button className="lp-btn lp-btn-lime" type="button" onClick={() => go('browse')}>Найти соседа <Icon name="arrow" /></button>
             <button className="lp-btn lp-btn-outline" type="button" onClick={() => go('publish')}>У меня уже есть жильё</button>
           </div>
           <div className="lp-social">
