@@ -339,7 +339,7 @@ function LandingDesktop({ go, onInfo, signedIn, name, avatar, onLogout }: { go: 
           <h1>Найди соседа,<br />с которым<br /><mark>комфортно жить.</mark></h1>
           <p>Подбирай людей по бюджету, району, привычкам<br />и образу жизни — а потом ищите жильё вместе.</p>
           <div className="lp-actions">
-            <button className="lp-btn lp-btn-lime" type="button" onClick={() => go('browse')}>Найти соседа <Icon name="arrow" /></button>
+            <button className="lp-btn lp-btn-lime" type="button" onClick={() => go('browse')}>Найти соседа. <Icon name="arrow" /></button>
             <button className="lp-btn lp-btn-outline" type="button" onClick={() => go('publish')}>У меня уже есть жильё</button>
           </div>
           <div className="lp-social">
