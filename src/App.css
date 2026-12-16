@@ -818,3 +818,50 @@
   .lp-login.account-chip { max-width: 190px; font-size: 12px; }
   .account-chip img { width: 36px; height: 36px; }
 }
+
+/* ── Админ-панель ───────────────────────────────────────────────────────── */
+.admin-content { min-width: 0; display: grid; gap: 16px; }
+.admin-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.admin-stats > div { display: grid; gap: 4px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: 0 7px 24px rgba(33, 31, 20, .06); }
+.admin-stats b { font-size: 28px; letter-spacing: -.04em; }
+.admin-stats span { color: #77796f; font-size: 12px; }
+.admin-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; width: fit-content; max-width: 100%; border-radius: 14px; background: #f1f3e7; }
+.admin-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px; border: 0; border-radius: 10px; background: transparent; color: #55574d; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.admin-tabs button span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: rgba(20, 21, 15, .08); font-size: 11px; }
+.admin-tabs button.active { background: #c8f04a; color: #14150f; }
+.admin-tabs button.active span { background: rgba(20, 21, 15, .12); }
+.admin-section { min-width: 0; padding: 20px; }
+.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.admin-toolbar h2 { margin: 0; }
+.admin-toolbar .listing-search { flex: 0 1 280px; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.admin-table th { padding: 10px 8px; color: #77796f; font-size: 11.5px; font-weight: 700; text-align: left; white-space: nowrap; border-bottom: 1px solid #edf0e3; }
+.admin-table td { padding: 11px 8px; vertical-align: middle; border-bottom: 1px solid #f1f3ea; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table td b { font-weight: 700; }
+.admin-you { display: inline-block; margin-left: 7px; padding: 2px 6px; border-radius: 6px; background: #eff7d2; color: #52611a; font-size: 10px; font-weight: 700; }
+.admin-badge { display: inline-flex; align-items: center; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #f1f3e7; color: #55574d; }
+.admin-badge.role-admin { background: #e8eefc; color: #274a9c; }
+.admin-badge.active { background: #e9f5d3; color: #4b6d12; }
+.admin-badge.blocked, .admin-badge.status-rejected { background: #fff0f0; color: #b42323; }
+.admin-badge.status-open { background: #fff6d8; color: #8a6300; }
+.admin-badge.status-resolved { background: #e9f5d3; color: #4b6d12; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.admin-complaints { display: grid; gap: 12px; }
+.admin-complaint-card { padding: 16px; border: 1px solid #edf0e3; border-radius: 14px; background: #fcfdf8; }
+.admin-complaint-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin-complaint-head time, .admin-announcement-body time { color: #8a8c80; font-size: 11px; }
+.admin-complaint-reason { margin: 10px 0 6px; font-size: 14px; line-height: 1.5; }
+.admin-complaint-users { margin: 0; color: #6b6d62; font-size: 12px; overflow-wrap: anywhere; }
+.admin-announcements-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.admin-announcement-card { overflow: hidden; border: 1px solid #edf0e3; border-radius: 15px; background: #fcfdf8; }
+.admin-announcement-card > img { width: 100%; height: 140px; object-fit: cover; display: block; background: #f1f3e7; }
+.admin-announcement-body { padding: 13px; }
+.admin-announcement-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.admin-announcement-head h3 { margin: 0 0 6px; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.admin-announcement-body p { margin: 4px 0; color: #5b5d53; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-announcements-grid { grid-template-columns: 1fr; }
+}

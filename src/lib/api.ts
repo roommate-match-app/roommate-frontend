@@ -10,6 +10,7 @@ import type {
   AuthUser,
   Candidate,
   Chat,
+  Complaint,
   Favorite,
   LikeOut,
   LikeResult,
@@ -338,6 +339,32 @@ export const api = {
       ),
     remove: (favoriteId: UUID) =>
       apiFetch<void>(`/api/favorites/${favoriteId}`, { method: 'DELETE' }),
+  },
+
+  admin: {
+    users: (search = '') =>
+      apiFetch<AuthUser[]>(
+        `/api/admin/users${queryString({ search: search || undefined, limit: 200 })}`,
+      ),
+    blockUser: (userId: UUID) =>
+      apiFetch<AuthUser>(`/api/admin/users/${userId}/block`, { method: 'POST' }),
+    unblockUser: (userId: UUID) =>
+      apiFetch<AuthUser>(`/api/admin/users/${userId}/unblock`, { method: 'POST' }),
+    complaints: (status?: string) =>
+      apiFetch<Complaint[]>(
+        `/api/admin/complaints${queryString({ status, limit: 200 })}`,
+      ),
+    updateComplaint: (complaintId: UUID, status: Complaint['status']) =>
+      apiFetch<Complaint>(`/api/admin/complaints/${complaintId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    announcements: () =>
+      apiFetch<Announcement[]>('/api/admin/announcements?limit=200'),
+    deleteAnnouncement: (announcementId: UUID) =>
+      apiFetch<void>(`/api/admin/announcements/${announcementId}`, {
+        method: 'DELETE',
+      }),
   },
 
   uploads: {

@@ -202,6 +202,15 @@ export interface AuthUser {
   last_login: string | null
 }
 
+export interface Complaint {
+  id: UUID
+  complainant_id: UUID
+  target_user_id: UUID
+  reason: string
+  status: 'open' | 'resolved' | 'rejected'
+  created_at: string
+}
+
 export interface TokenPair {
   access_token: string
   refresh_token: string | null

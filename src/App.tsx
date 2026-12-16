@@ -21,7 +21,7 @@ import {
   type Person,
 } from './lib/adapters'
 import { CITIES, getMetroStations } from './lib/locations'
-import type { Favorite, Message, Preferences, Profile } from './lib/types'
+import type { AuthUser, Complaint, Favorite, Message, Preferences, Profile } from './lib/types'
 
 // Текст ошибки для показа пользователю.
 function errorText(error: unknown): string {
@@ -49,7 +49,7 @@ function pluralizeCount(count: number, one: string, few: string, many: string): 
   return many
 }
 
-type Route = 'home' | 'auth' | 'browse' | 'person' | 'questionnaire' | 'messages' | 'listings' | 'listing' | 'publish' | 'profile' | 'my-listings' | 'favorites' | 'matches' | 'notifications' | 'review'
+type Route = 'home' | 'auth' | 'browse' | 'person' | 'questionnaire' | 'messages' | 'listings' | 'listing' | 'publish' | 'profile' | 'my-listings' | 'favorites' | 'matches' | 'notifications' | 'review' | 'admin'
 
 // Сообщение, которое автоматически отправляется владельцу объявления при отклике.
 const DEFAULT_APPLICATION_MESSAGE = 'Здравствуйте! Хочу откликнуться на ваше объявление и обсудить подселение.'
@@ -71,6 +71,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, string> = {
     coffee: 'M17 9h1.5a2.5 2.5 0 0 1 0 5H17M3 9h14v6a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 3v2m3-2v2m3-2v2',
     logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
+    shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Zm0-13v4m0 3h.01',
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
     volume: 'M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14',
     scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3',
@@ -80,11 +81,11 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 }
 
 function routeFor(hash: string): Route {
-  const routes: Record<string, Route> = { '': 'home', home: 'home', auth: 'auth', login: 'auth', register: 'auth', browse: 'browse', person: 'person', questionnaire: 'questionnaire', messages: 'messages', listings: 'listings', listing: 'listing', publish: 'publish', profile: 'profile', 'my-listings': 'my-listings', favorites: 'favorites', matches: 'matches', notifications: 'notifications', review: 'review' }
+  const routes: Record<string, Route> = { '': 'home', home: 'home', auth: 'auth', login: 'auth', register: 'auth', browse: 'browse', person: 'person', questionnaire: 'questionnaire', messages: 'messages', listings: 'listings', listing: 'listing', publish: 'publish', profile: 'profile', 'my-listings': 'my-listings', favorites: 'favorites', matches: 'matches', notifications: 'notifications', review: 'review', admin: 'admin' }
   return routes[hash.replace(/^#\/?/, '').split('/')[0]] ?? 'home'
 }
 
-const PRIVATE_ROUTES: Route[] = ['browse', 'person', 'questionnaire', 'messages', 'listings', 'listing', 'publish', 'profile', 'my-listings', 'favorites', 'matches', 'notifications', 'review']
+const PRIVATE_ROUTES: Route[] = ['browse', 'person', 'questionnaire', 'messages', 'listings', 'listing', 'publish', 'profile', 'my-listings', 'favorites', 'matches', 'notifications', 'review', 'admin']
 
 function App() {
   const { ready, signedIn, user, profile, logout, setProfile } = useAuth()
@@ -191,6 +192,7 @@ function App() {
     {route === 'matches' && <Matches people={matches} selfImage={profilePhoto(profile)} profile={profile} homes={listings} go={go} onOpen={openPerson} onOpenListing={openListing} />}
     {route === 'notifications' && <Notifications items={notifications} onOpen={openNotification} onReadAll={() => void api.notifications.readAll().then(reload)} />}
     {route === 'review' && <Review person={selected} go={go} notify={notify} />}
+    {route === 'admin' && <AdminPanel go={go} notify={notify} onLogout={handleLogout} />}
   </main>{toast && <div className="toast"><Icon name="check" size={17} />{toast}</div>}</div>
 }
 
@@ -1202,9 +1204,10 @@ function Publish({ editingId, go, notify, onPublished }: { editingId: string | n
   </>
 }
 
-type ProfileMenuKey = 'details' | 'questionnaire' | 'my-listings' | 'favorites' | 'matches' | 'notifications'
+type ProfileMenuKey = 'details' | 'questionnaire' | 'my-listings' | 'favorites' | 'matches' | 'notifications' | 'admin'
 
 function ProfileMenu({ active, go, onLogout }: { active: ProfileMenuKey; go: (to: string) => void; onLogout: () => void }) {
+  const { user } = useAuth()
   return <aside className="profile-menu content-card">
     <button className={active === 'details' ? 'selected' : ''} onClick={() => go('profile')}><Icon name="user" /> Личные данные</button>
     <button className={active === 'questionnaire' ? 'selected' : ''} onClick={() => go('questionnaire')}><Icon name="image" /> Моя анкета</button>
@@ -1212,6 +1215,7 @@ function ProfileMenu({ active, go, onLogout }: { active: ProfileMenuKey; go: (to
     <button className={active === 'favorites' ? 'selected' : ''} onClick={() => go('favorites')}><Icon name="heart" /> Избранное</button>
     <button className={active === 'matches' ? 'selected' : ''} onClick={() => go('matches')}><Icon name="heart" /> Совпадения</button>
     <button className={active === 'notifications' ? 'selected' : ''} onClick={() => go('notifications')}><Icon name="bell" /> Уведомления</button>
+    {user?.role === 'admin' && <button className={active === 'admin' ? 'selected' : ''} onClick={() => go('admin')}><Icon name="shield" /> Админ-панель</button>}
     <button onClick={onLogout}><Icon name="close" /> Выйти из аккаунта</button>
   </aside>
 }
@@ -1228,6 +1232,179 @@ function MyProfile({ go, onLogout }: { go: (to: string) => void; onLogout: () =>
 
 function Favorites({ people, homes, go, onOpen, onOpenListing, onUnlike, onFavorite }: { people: Person[]; homes: Listing[]; go: (to: string) => void; onOpen: (person: Person) => void; onOpenListing: (home: Listing) => void; onUnlike: (id: string) => void; onFavorite: (home: Listing) => void }) {
   return <><button className="back-link" onClick={() => go('profile')}><Icon name="back" size={18} /> Назад в личный кабинет</button><div className="page-heading"><div><span className="eyebrow">Личный кабинет</span><h1>Избранное</h1><p>Анкеты людей и объявления о комнатах, которые вы сохранили.</p></div></div><div className="favorites-layout"><section className="favorites-section"><h2>Анкеты</h2>{people.length === 0 ? <div className="favorites-empty">Вы пока не добавили в избранное ни одной анкеты. <button className="text-button" onClick={() => go('browse')}>Перейти к поиску</button></div> : <div className="people-grid">{people.map(person => <PersonCard key={person.id} person={person} liked onLike={() => onUnlike(person.id)} onOpen={() => onOpen(person)} />)}</div>}</section><section className="favorites-section"><h2>Объявления и комнаты</h2>{homes.length === 0 ? <div className="favorites-empty">Сохранённых объявлений пока нет. <button className="text-button" onClick={() => go('listings')}>Смотреть объявления</button></div> : <div className="listing-grid">{homes.map(home => <ListingCard key={home.id} home={home} isFavorite onFavorite={() => onFavorite(home)} onOpen={() => onOpenListing(home)} showApply={false} />)}</div>}</section></div></>
+}
+
+const COMPLAINT_STATUS_LABELS: Record<Complaint['status'], string> = {
+  open: 'Открыта',
+  resolved: 'Решена',
+  rejected: 'Отклонена',
+}
+
+function AdminPanel({ go, notify, onLogout }: { go: (to: string) => void; notify: (text: string) => void; onLogout: () => void }) {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+  const [tab, setTab] = useState<'users' | 'complaints' | 'announcements'>('users')
+  const [users, setUsers] = useState<AuthUser[]>([])
+  const [complaints, setComplaints] = useState<Complaint[]>([])
+  const [announcements, setAnnouncements] = useState<Listing[]>([])
+  const [loading, setLoading] = useState(true)
+  const [userQuery, setUserQuery] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Listing | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const loadAdmin = useCallback(async () => {
+    const [usersResult, complaintsResult, announcementsResult] = await Promise.allSettled([
+      api.admin.users(),
+      api.admin.complaints(),
+      api.admin.announcements(),
+    ])
+    if (usersResult.status === 'fulfilled') setUsers(usersResult.value)
+    if (complaintsResult.status === 'fulfilled') setComplaints(complaintsResult.value)
+    if (announcementsResult.status === 'fulfilled') setAnnouncements(announcementsResult.value.map(toListing))
+    const failed = [usersResult, complaintsResult, announcementsResult].find(result => result.status === 'rejected')
+    if (failed && failed.status === 'rejected') notify(errorText(failed.reason))
+    setLoading(false)
+  }, [notify])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAdmin()
+  }, [isAdmin, loadAdmin])
+
+  const usersById = useMemo(() => new Map(users.map(item => [item.id, item])), [users])
+  const filteredUsers = useMemo(() => {
+    const query = userQuery.trim().toLowerCase()
+    return users.filter(item => !query || item.email.toLowerCase().includes(query))
+  }, [users, userQuery])
+
+  if (!isAdmin) return <>
+    <button className="back-link" onClick={() => go('profile')}><Icon name="back" size={18} /> В личный кабинет</button>
+    <EmptyState title="Доступ запрещён" text="Раздел доступен только администраторам." action="В личный кабинет" onClick={() => go('profile')} />
+  </>
+
+  const toggleUserBlock = async (target: AuthUser) => {
+    setBusyId(target.id)
+    try {
+      const updated = target.is_blocked ? await api.admin.unblockUser(target.id) : await api.admin.blockUser(target.id)
+      setUsers(current => current.map(item => item.id === target.id ? updated : item))
+      notify(updated.is_blocked ? 'Пользователь заблокирован' : 'Пользователь разблокирован')
+    } catch (error) { notify(errorText(error)) }
+    finally { setBusyId(null) }
+  }
+
+  const updateComplaint = async (item: Complaint, status: Complaint['status']) => {
+    setBusyId(item.id)
+    try {
+      const updated = await api.admin.updateComplaint(item.id, status)
+      setComplaints(current => current.map(entry => entry.id === item.id ? updated : entry))
+      notify('Статус жалобы обновлён')
+    } catch (error) { notify(errorText(error)) }
+    finally { setBusyId(null) }
+  }
+
+  const confirmDeleteAnnouncement = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await api.admin.deleteAnnouncement(deleteTarget.id)
+      setAnnouncements(current => current.filter(item => item.id !== deleteTarget.id))
+      notify('Объявление удалено')
+      setDeleteTarget(null)
+    } catch (error) { notify(errorText(error)) }
+    finally { setDeleting(false) }
+  }
+
+  const blockedCount = users.filter(item => item.is_blocked).length
+  const openComplaints = complaints.filter(item => item.status === 'open').length
+
+  return <>
+    <div className="page-heading">
+      <div><span className="eyebrow">Личный кабинет</span><h1>Админ-панель</h1><p>Управление пользователями, жалобами и объявлениями.</p></div>
+    </div>
+    <div className="my-profile-layout">
+      <ProfileMenu active="admin" go={go} onLogout={onLogout} />
+      <section className="admin-content">
+        <div className="admin-stats">
+          <div><b>{users.length}</b><span>Пользователей</span></div>
+          <div><b>{blockedCount}</b><span>Заблокировано</span></div>
+          <div><b>{openComplaints}</b><span>Открытых жалоб</span></div>
+          <div><b>{announcements.length}</b><span>Объявлений</span></div>
+        </div>
+        <div className="admin-tabs" role="tablist" aria-label="Разделы админ-панели">
+          <button role="tab" aria-selected={tab === 'users'} className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Пользователи <span>{users.length}</span></button>
+          <button role="tab" aria-selected={tab === 'complaints'} className={tab === 'complaints' ? 'active' : ''} onClick={() => setTab('complaints')}>Жалобы <span>{complaints.length}</span></button>
+          <button role="tab" aria-selected={tab === 'announcements'} className={tab === 'announcements' ? 'active' : ''} onClick={() => setTab('announcements')}>Объявления <span>{announcements.length}</span></button>
+        </div>
+
+        {loading ? <div className="content-card admin-section"><p className="muted">Загружаем данные…</p></div> : <>
+          {tab === 'users' && <div className="content-card admin-section">
+            <div className="admin-toolbar">
+              <h2>Пользователи</h2>
+              <label className="listing-search"><Icon name="search" size={17} /><input value={userQuery} onChange={event => setUserQuery(event.target.value)} placeholder="Поиск по email" /></label>
+            </div>
+            {filteredUsers.length === 0 ? <p className="muted">Пользователи не найдены.</p> : <div className="admin-table-wrap"><table className="admin-table">
+              <thead><tr><th>Email</th><th>Роль</th><th>Статус</th><th>Регистрация</th><th>Последний вход</th><th>Действия</th></tr></thead>
+              <tbody>{filteredUsers.map(item => <tr key={item.id}>
+                <td><b>{item.email}</b>{item.id === user?.id && <span className="admin-you">это вы</span>}</td>
+                <td><span className={`admin-badge role-${item.role}`}>{item.role === 'admin' ? 'Администратор' : 'Пользователь'}</span></td>
+                <td><span className={`admin-badge ${item.is_blocked ? 'blocked' : 'active'}`}>{item.is_blocked ? 'Заблокирован' : 'Активен'}</span></td>
+                <td>{formatPublishedDate(item.registered_at)}</td>
+                <td>{item.last_login ? formatPublishedDate(item.last_login) : '—'}</td>
+                <td><button className={`button small ${item.is_blocked ? 'button-lime' : 'button-danger'}`} disabled={item.id === user?.id || busyId === item.id} onClick={() => void toggleUserBlock(item)}>{item.is_blocked ? 'Разблокировать' : 'Заблокировать'}</button></td>
+              </tr>)}</tbody>
+            </table></div>}
+          </div>}
+
+          {tab === 'complaints' && <div className="content-card admin-section">
+            <div className="admin-toolbar"><h2>Жалобы</h2></div>
+            {complaints.length === 0 ? <p className="muted">Жалоб пока нет.</p> : <div className="admin-complaints">{complaints.map(item => <article className="admin-complaint-card" key={item.id}>
+              <div className="admin-complaint-head">
+                <span className={`admin-badge status-${item.status}`}>{COMPLAINT_STATUS_LABELS[item.status]}</span>
+                <time>{formatPublishedDate(item.created_at)}</time>
+              </div>
+              <p className="admin-complaint-reason">{item.reason}</p>
+              <p className="admin-complaint-users">От: {usersById.get(item.complainant_id)?.email ?? item.complainant_id} → На: {usersById.get(item.target_user_id)?.email ?? item.target_user_id}</p>
+              <div className="admin-actions">
+                <button className="button button-lime small" disabled={item.status === 'resolved' || busyId === item.id} onClick={() => void updateComplaint(item, 'resolved')}>Решена</button>
+                <button className="button button-danger small" disabled={item.status === 'rejected' || busyId === item.id} onClick={() => void updateComplaint(item, 'rejected')}>Отклонить</button>
+                <button className="button button-outline small" disabled={item.status === 'open' || busyId === item.id} onClick={() => void updateComplaint(item, 'open')}>Открыть снова</button>
+              </div>
+            </article>)}</div>}
+          </div>}
+
+          {tab === 'announcements' && <div className="content-card admin-section">
+            <div className="admin-toolbar"><h2>Объявления</h2></div>
+            {announcements.length === 0 ? <p className="muted">Объявлений пока нет.</p> : <div className="admin-announcements-grid">{announcements.map(home => <article className="admin-announcement-card" key={home.id}>
+              <img src={photoUrl(home.image, 420)} alt={home.title} />
+              <div className="admin-announcement-body">
+                <div className="admin-announcement-head"><h3>{home.title}</h3>{home.hidden && <span className="admin-badge blocked">Скрыто</span>}</div>
+                <p>{home.city}{home.district ? `, ${home.district}` : ''} · {home.rentalType === 'apartment' ? 'Квартира' : 'Комната'}</p>
+                <p>{home.price.toLocaleString('ru-RU')} ₽ / мес · {roomsSummary(home)}</p>
+                <p>Владелец: {usersById.get(home.userId)?.email ?? home.userId}</p>
+                <time>{formatPublishedDate(home.createdAt)}</time>
+                <div className="admin-actions">
+                  <button className="button button-outline small" onClick={() => go(`listing/${home.id}`)}>Открыть</button>
+                  <button className="button button-danger small" onClick={() => setDeleteTarget(home)}>Удалить</button>
+                </div>
+              </div>
+            </article>)}</div>}
+          </div>}
+        </>}
+      </section>
+    </div>
+    {deleteTarget && <div className="confirm-overlay" onClick={() => { if (!deleting) setDeleteTarget(null) }}>
+      <section className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="admin-delete-title" onClick={event => event.stopPropagation()}>
+        <h2 id="admin-delete-title">Удалить объявление?</h2>
+        <p>Объявление «{deleteTarget.title}» и все его фотографии будут удалены без возможности восстановления.</p>
+        <div className="form-actions">
+          <button className="button button-outline" type="button" disabled={deleting} onClick={() => setDeleteTarget(null)}>Отмена</button>
+          <button className="button button-danger" type="button" disabled={deleting} onClick={() => void confirmDeleteAnnouncement()}>{deleting ? 'Удаляем…' : 'Удалить'}</button>
+        </div>
+      </section>
+    </div>}
+  </>
 }
 
 function Matches({ people, selfImage, profile, homes, go, onOpen, onOpenListing }: { people: Person[]; selfImage: string; profile: Profile | null; homes: Listing[]; go: (to: string) => void; onOpen: (person: Person) => void; onOpenListing: (home: Listing) => void }) {
